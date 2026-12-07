@@ -170,7 +170,7 @@ fn load(path: &Path, size: u32) -> Option<ColorImage> {
             }
         }
     }
-    let tmp = std::env::temp_dir().join(format!("nexo-{hash}-{size}"));
+    let tmp = private_tmp()?.join(format!("{hash}-{size}"));
     if ext == "pdf" && crate::ops::which("pdftoppm").is_some() {
         let ok = Command::new("pdftoppm")
             .args([
@@ -233,4 +233,24 @@ pub fn text_preview(path: &Path) -> Option<String> {
         return None;
     }
     Some(s)
+}
+
+/// Carpeta temporal solo para este usuario (permisos 700) dentro de ~/.cache/nexo.
+/// No se usa /tmp, que es compartido: otro usuario del equipo podría dejar ahí un enlace
+/// con el mismo nombre para que pdftoppm o ffmpegthumbnailer sobrescriban otro archivo.
+fn private_tmp() -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let dir = dirs::cache_dir()?.join("nexo").join("tmp");
+    if !dir.is_dir() {
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&dir)
+            .ok()?;
+    }
+    let meta = std::fs::symlink_metadata(&dir).ok()?;
+    if !meta.is_dir() || meta.permissions().mode() & 0o077 != 0 {
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    Some(dir)
 }

@@ -283,6 +283,48 @@ impl ExploraApp {
                     });
                 });
             }
+            Dialog::ConfirmRun(path) => {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                let disguised = ops::disguised_program(path);
+                win("Ejecutar programa").show(ctx, |ui| {
+                    ui.set_min_width(420.0);
+                    ui.label(format!("«{name}» es un programa. ¿Quieres ejecutarlo?"));
+                    ui.label(
+                        RichText::new("Ejecuta solo programas que vengan de fuentes en las que confíes.")
+                            .color(self.pal.text_dim),
+                    );
+                    if disguised {
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(
+                                "⚠ Cuidado: tiene extensión de archivo normal, pero en realidad es un programa. \
+                                 Es un truco común de los virus.",
+                            )
+                            .color(Color32::from_rgb(0xd1, 0x34, 0x38)),
+                        );
+                    }
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        // Con un programa disfrazado, Enter no lo ejecuta: hay que hacer clic
+                        if ui.button("  Ejecutar  ").clicked() || (enter && !disguised) {
+                            if let Err(e) = ops::run_program(path) {
+                                self.toasts.push(Toast {
+                                    text: format!("No se pudo ejecutar: {e}"),
+                                    error: true,
+                                    at: Instant::now(),
+                                });
+                            }
+                            keep = false;
+                        }
+                        if ui.button("Cancelar").clicked() || esc {
+                            keep = false;
+                        }
+                    });
+                });
+            }
             Dialog::Conflict {
                 items,
                 dest,

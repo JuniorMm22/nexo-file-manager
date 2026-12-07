@@ -47,6 +47,8 @@ impl ExploraApp {
             Action::Open(i, p) => {
                 if p.is_dir() {
                     self.tabs[self.active_tab].panes[i].navigate(p);
+                } else if ops::is_program(&p) {
+                    self.dialog = Some(Dialog::ConfirmRun(p));
                 } else if let Err(e) = ops::open_file(&p) {
                     self.toast(format!("No se pudo abrir: {e}"), true);
                 }

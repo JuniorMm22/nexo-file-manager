@@ -193,6 +193,8 @@ enum Dialog {
         paths: Vec<PathBuf>,
         forever: bool,
     },
+    /// Confirmar antes de ejecutar un programa (ELF o AppImage)
+    ConfirmRun(PathBuf),
     Conflict {
         items: Vec<PathBuf>,
         dest: PathBuf,

@@ -20,4 +20,10 @@ Primera versión pública.
 - Icono propio con versión clara y oscura que cambia con el tema.
 - Paquetes .deb, .rpm, AppImage y .tar.gz para x86_64 y aarch64, PKGBUILD para el AUR y ebuild para Gentoo, compilados en GitHub Actions con sumas SHA-256 y atestación de procedencia.
 
+### Seguridad
+- Los programas (ELF y AppImage) ya no se ejecutan con doble clic: se pide confirmación, con aviso en rojo si el programa tiene extensión de archivo normal (por ejemplo «foto.jpg»).
+- Las miniaturas de PDF y vídeo se generan en una carpeta privada (`~/.cache/nexo/tmp`, permisos 700) en vez de `/tmp`.
+- Los nombres de archivo que empiezan con «-» ya no se pueden interpretar como opciones de `tar`, `7z` o `unrar`.
+- Al extraer con `tar` no se conservan los dueños originales de los archivos.
+
 [1.0.0]: https://github.com/JuniorMm22/nexo-file-manager/releases/tag/v1.0.0

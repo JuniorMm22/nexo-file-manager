@@ -20,6 +20,9 @@ Recibirás respuesta en un plazo de 7 días. Cuando haya una corrección, se pub
 ## Qué hace Nexo para ser seguro
 
 - No tiene telemetría ni se conecta a internet por su cuenta.
+- Nunca ejecuta un programa con doble clic sin preguntar, y avisa si un programa se hace pasar por foto o documento.
+- No usa la carpeta compartida `/tmp`; sus temporales van a una carpeta privada del usuario.
+- Los comandos externos se llaman sin pasar por un shell, así que un nombre de archivo raro no puede inyectar órdenes.
 - Las acciones como administrador pasan siempre por polkit (`pkexec`), que pide tu contraseña; Nexo nunca la ve ni la guarda.
 - Los paquetes se compilan en GitHub Actions a partir del código público, con `Cargo.lock` fijado (`--locked`), y cada versión publica `SHA256SUMS` y una atestación de procedencia firmada (`gh attestation verify`).
 - Las dependencias se revisan en cada cambio con `cargo-deny` (vulnerabilidades de RustSec, licencias y orígenes) y Dependabot avisa de actualizaciones.

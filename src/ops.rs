@@ -788,9 +788,11 @@ pub fn compress_tar(items: Vec<PathBuf>, out: PathBuf, prog: &Mutex<Progress>) {
     let base = items[0].parent().unwrap_or(Path::new("/")).to_path_buf();
     let mut cmd = Command::new("tar");
     cmd.arg("-czf").arg(&out).arg("-C").arg(&base);
+    cmd.arg("--");
     for i in &items {
         if let Some(n) = i.file_name() {
-            cmd.arg(n);
+            // «./» delante: un archivo llamado «--algo» no se interpreta como opción de tar
+            cmd.arg(Path::new(".").join(n));
         }
     }
     run_cmd(cmd, prog);
@@ -829,18 +831,23 @@ pub fn extract(archive: PathBuf, prog: &Mutex<Progress>) {
         }
     } else if lower.contains(".tar") || lower.ends_with(".tgz") {
         let mut cmd = Command::new("tar");
-        cmd.arg("-xf").arg(&archive).arg("-C").arg(&dest);
+        cmd.arg("--no-same-owner")
+            .arg("-xf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&dest);
         run_cmd(cmd, prog);
     } else if which("7z").is_some() {
         let mut cmd = Command::new("7z");
         cmd.arg("x")
-            .arg(&archive)
             .arg(format!("-o{}", dest.display()))
-            .arg("-y");
+            .arg("-y")
+            .arg("--")
+            .arg(&archive);
         run_cmd(cmd, prog);
     } else if lower.ends_with(".rar") && which("unrar").is_some() {
         let mut cmd = Command::new("unrar");
-        cmd.arg("x").arg(&archive).arg(&dest);
+        cmd.arg("x").arg("--").arg(&archive).arg(&dest);
         run_cmd(cmd, prog);
     } else {
         let _ = fs::remove_dir(&dest);
@@ -947,19 +954,42 @@ fn is_elf(path: &Path) -> bool {
         && b == [0x7f, b'E', b'L', b'F']
 }
 
-/// Abre un archivo con la aplicación predeterminada (o lo ejecuta si es un programa).
-pub fn open_file(path: &Path) -> Result<(), String> {
-    let lower = path.to_string_lossy().to_lowercase();
+/// ¿Es un programa que se ejecutaría al abrirlo? (tiene permiso de ejecución y es ELF o AppImage)
+pub fn is_program(path: &Path) -> bool {
     let exec = fs::metadata(path)
-        .map(|m| m.permissions().mode() & 0o111 != 0)
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
         .unwrap_or(false);
-    if exec && (lower.ends_with(".appimage") || is_elf(path)) {
-        return Command::new(path)
-            .current_dir(path.parent().unwrap_or(Path::new("/")))
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| e.to_string());
-    }
+    let lower = path.to_string_lossy().to_lowercase();
+    exec && (lower.ends_with(".appimage") || is_elf(path))
+}
+
+/// Un programa cuya extensión no es de programa (por ejemplo «foto.jpg» que en realidad es
+/// ejecutable). Es un truco común para engañar: se avisa en rojo antes de ejecutarlo.
+pub fn disguised_program(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    !matches!(
+        ext.as_str(),
+        "" | "appimage" | "run" | "bin" | "elf" | "x86_64" | "aarch64" | "out"
+    ) && ext.len() <= 5
+        && !ext.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Ejecuta un programa. Solo se llama después de que el usuario lo confirma.
+pub fn run_program(path: &Path) -> Result<(), String> {
+    Command::new(path)
+        .current_dir(path.parent().unwrap_or(Path::new("/")))
+        .stdin(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Abre un archivo con la aplicación predeterminada. Nunca ejecuta programas: para eso está
+/// `run_program`, que se usa después de pedir confirmación.
+pub fn open_file(path: &Path) -> Result<(), String> {
     open::that_detached(path).map_err(|e| e.to_string())
 }
 
@@ -1128,5 +1158,93 @@ mod tests {
         ));
         assert!(cut);
         assert_eq!(paths, vec![d.join("doc.txt")]);
+    }
+}
+
+#[cfg(test)]
+mod pruebas_seguridad {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn carpeta(nombre: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("nexo-seg-{nombre}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn programas_disfrazados() {
+        assert!(disguised_program(Path::new("/x/vacaciones.jpg")));
+        assert!(disguised_program(Path::new("/x/factura.pdf")));
+        assert!(!disguised_program(Path::new("/x/juego")));
+        assert!(!disguised_program(Path::new(
+            "/x/Nexo-1.0.0-x86_64.AppImage"
+        )));
+        assert!(!disguised_program(Path::new("/x/instalador.run")));
+        assert!(!disguised_program(Path::new("/x/libfoo.so.1")));
+    }
+
+    #[test]
+    fn un_elf_con_permiso_es_programa_y_no_se_abre_solo() {
+        let d = carpeta("elf");
+        let f = d.join("foto.jpg");
+        fs::write(&f, b"\x7fELF\x02\x01\x01rest").unwrap();
+        assert!(!is_program(&f), "sin permiso de ejecución no es programa");
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(is_program(&f));
+        assert!(disguised_program(&f));
+        let texto = d.join("script.sh");
+        fs::write(&texto, b"#!/bin/sh\necho hola\n").unwrap();
+        fs::set_permissions(&texto, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(
+            !is_program(&texto),
+            "un script se abre en el editor, no se ejecuta"
+        );
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn tar_no_toma_nombres_como_opciones() {
+        if which("tar").is_none() {
+            return;
+        }
+        let d = carpeta("tar");
+        let malo = d.join("--checkpoint=1");
+        fs::write(&malo, b"contenido").unwrap();
+        let out = d.join("salida.tar.gz");
+        let prog = Mutex::new(Progress::default());
+        compress_tar(vec![malo.clone()], out.clone(), &prog);
+        assert!(
+            prog.lock().unwrap().errors.is_empty(),
+            "{:?}",
+            prog.lock().unwrap().errors
+        );
+        let lista = Command::new("tar").arg("-tzf").arg(&out).output().unwrap();
+        assert!(String::from_utf8_lossy(&lista.stdout).contains("--checkpoint=1"));
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn zip_con_rutas_peligrosas_no_sale_de_la_carpeta() {
+        use std::io::Write;
+        let d = carpeta("zip");
+        let zp = d.join("malo.zip");
+        {
+            let mut zw = zip::ZipWriter::new(fs::File::create(&zp).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            zw.start_file("../../fuera.txt", o).unwrap();
+            zw.write_all(b"x").unwrap();
+            zw.start_file("/tmp/absoluto-nexo.txt", o).unwrap();
+            zw.write_all(b"x").unwrap();
+            zw.start_file("bien.txt", o).unwrap();
+            zw.write_all(b"ok").unwrap();
+            zw.finish().unwrap();
+        }
+        let prog = Mutex::new(Progress::default());
+        extract(zp, &prog);
+        assert!(!d.parent().unwrap().join("fuera.txt").exists());
+        assert!(!Path::new("/tmp/absoluto-nexo.txt").exists());
+        let _ = fs::remove_dir_all(d);
     }
 }
