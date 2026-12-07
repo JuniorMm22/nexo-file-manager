@@ -50,7 +50,7 @@ impl ExploraApp {
                 let active = if dual { tab.active } else { 0 };
                 let full = ui.available_rect_before_wrap();
                 let w = full.width() / n as f32;
-                for i in 0..n {
+                for (i, pane) in tab.panes.iter_mut().enumerate().take(n) {
                     let rect = egui::Rect::from_min_size(
                         full.min + vec2(w * i as f32, 0.0),
                         vec2(w, full.height()),
@@ -78,7 +78,7 @@ impl ExploraApp {
                         apps: &apps_snapshot,
                         tags: &self.tags,
                     };
-                    pane_ui(&mut child, &mut tab.panes[i], &mut pc, actions);
+                    pane_ui(&mut child, pane, &mut pc, actions);
                     if dual && i == 0 {
                         ui.painter().vline(
                             rect.right(),

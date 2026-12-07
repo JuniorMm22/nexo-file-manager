@@ -7,7 +7,6 @@ description = "Explorador de archivos para Linux al estilo de Windows 11, hecho 
 license = "GPL-3.0-or-later"
 authors = ["JuniorMm22"]
 repository = "https://github.com/JuniorMm22/nexo-file-manager"
-homepage = "https://github.com/JuniorMm22/nexo-file-manager"
 readme = "README.md"
 keywords = ["file-manager", "linux", "egui", "explorer", "gnome"]
 categories = ["filesystem", "gui"]
