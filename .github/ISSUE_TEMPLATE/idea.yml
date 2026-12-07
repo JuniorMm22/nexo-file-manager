@@ -1,0 +1,15 @@
+name: Proponer una idea
+description: Una función nueva o una mejora
+labels: [mejora]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ¿Qué te gustaría?
+    validations:
+      required: true
+  - type: textarea
+    id: para-que
+    attributes:
+      label: ¿Para qué lo usarías?
+      description: Contar el caso real ayuda a diseñarlo bien.

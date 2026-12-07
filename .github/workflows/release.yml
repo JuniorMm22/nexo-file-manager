@@ -1,0 +1,125 @@
+# Publica una versión cuando se sube una etiqueta vX.Y.Z.
+# Todo se compila aquí, en los servidores de GitHub, a partir del código público:
+# ningún paquete sale del computador de nadie. Cada archivo lleva su suma SHA-256
+# y una atestación de procedencia que demuestra que salió de este repositorio.
+name: Publicar versión
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  compilar:
+    name: Compilar ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Comprobar que la etiqueta coincide con Cargo.toml
+        run: |
+          VERSION="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Rust estable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Herramientas de empaquetado
+        run: |
+          pip3 install --user --break-system-packages cargo-zigbuild==0.24.1 ziglang==0.17.1
+          cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
+
+      - name: Compilar (compatible con glibc 2.31 o más nueva)
+        run: |
+          # Las rutas de la máquina de compilación se reemplazan para que no queden en el binario
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=/build/nexo --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup"
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          cargo zigbuild --release --locked --target ${{ matrix.target }}.2.31
+          cargo test --release --locked
+
+      - name: Paquetes .deb y .rpm
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          mkdir -p dist
+          cargo deb --no-build --target ${{ matrix.target }} -o dist/
+          cargo generate-rpm --target ${{ matrix.target }} -o dist/
+
+      - name: Archivo .tar.gz (para cualquier distribución)
+        run: |
+          N="nexo-$VERSION-linux-${{ matrix.arch }}"
+          mkdir -p "$N/bin" "$N/packaging" "$N/assets"
+          install -m 755 target/${{ matrix.target }}/release/nexo "$N/bin/nexo"
+          cp packaging/*.desktop packaging/*.metainfo.xml "$N/packaging/"
+          cp assets/icon-*.svg "$N/assets/"
+          cp instalar.sh desinstalar.sh LICENSE README.md "$N/"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+              --mtime="@$(git log -1 --format=%ct)" -czf "dist/$N.tar.gz" "$N"
+
+      - name: AppImage
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends desktop-file-utils
+          packaging/appimage/crear-appimage.sh target/${{ matrix.target }}/release/nexo ${{ matrix.arch }} "$VERSION" dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquetes-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar en GitHub Releases
+    needs: compilar
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # crear la versión
+      id-token: write      # firmar la atestación
+      attestations: write  # guardar la atestación
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: paquetes-*
+          path: dist
+          merge-multiple: true
+
+      - name: Sumas SHA-256
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+
+      - name: Atestación de procedencia (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*
+
+      - name: Crear la versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="$(awk "/^## \\[${GITHUB_REF_NAME#v}\\]/{f=1;next} /^## \\[/{f=0} /^\\[/{next} f" CHANGELOG.md)"
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Nexo ${GITHUB_REF_NAME#v}" \
+            --notes "$NOTAS"

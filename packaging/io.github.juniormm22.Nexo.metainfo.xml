@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ficha de la aplicación: GNOME Software / KDE Discover la usan para mostrar nombre, descripción y capturas -->
+<component type="desktop-application">
+  <id>io.github.juniormm22.Nexo</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Explorador de archivos</name>
+  <name xml:lang="en">Nexo File Manager</name>
+  <summary>Gestor de archivos al estilo de Windows 11, hecho en Rust</summary>
+  <summary xml:lang="en">A Windows 11 style file manager for Linux, written in Rust</summary>
+  <developer id="io.github.juniormm22">
+    <name>JuniorMm22</name>
+  </developer>
+  <description>
+    <p>Nexo es un gestor de archivos con pestañas, panel doble, agrupación y filtros por tipo, casillas de selección, vista previa, renombrado masivo, deshacer, terminal integrada, análisis de espacio, buscador de duplicados, etiquetas de colores y acceso a Google Drive (rclone), OneDrive y discos sin montar.</p>
+    <p>Sigue el tema claro u oscuro y el color de acento del escritorio, y no recopila ningún dato.</p>
+  </description>
+  <launchable type="desktop-id">io.github.juniormm22.Nexo.desktop</launchable>
+  <url type="homepage">https://github.com/JuniorMm22/nexo-file-manager</url>
+  <url type="bugtracker">https://github.com/JuniorMm22/nexo-file-manager/issues</url>
+  <url type="vcs-browser">https://github.com/JuniorMm22/nexo-file-manager</url>
+  <provides>
+    <binary>nexo</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>FileManager</category>
+  </categories>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Vista de detalles agrupada por tipo, con vista previa</caption>
+      <image>https://raw.githubusercontent.com/JuniorMm22/nexo-file-manager/main/docs/capturas/claro.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Tema oscuro</caption>
+      <image>https://raw.githubusercontent.com/JuniorMm22/nexo-file-manager/main/docs/capturas/oscuro.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-07">
+      <description>
+        <p>Primera versión pública.</p>
+      </description>
+    </release>
+  </releases>
+</component>

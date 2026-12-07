@@ -1,0 +1,9 @@
+/target
+/dist
+*.AppImage
+*.deb
+*.rpm
+*.tar.gz
+/packaging/aur/*/src
+/packaging/aur/*/pkg
+/packaging/aur/*/*.pkg.tar.*

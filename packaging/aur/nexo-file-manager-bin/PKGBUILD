@@ -1,0 +1,36 @@
+# Maintainer: JuniorMm22 <JuniorMm22@users.noreply.github.com>
+# Paquete precompilado: usa los binarios que GitHub Actions publica en cada versión.
+pkgname=nexo-file-manager-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Explorador de archivos al estilo de Windows 11, hecho en Rust"
+arch=('x86_64' 'aarch64')
+url="https://github.com/JuniorMm22/nexo-file-manager"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'libxkbcommon' 'libglvnd' 'glib2')
+optdepends=('gvfs: cuentas en línea y ubicaciones de red'
+            'udisks2: montar discos sin montar'
+            'polkit: abrir como administrador'
+            'poppler: vista previa de PDF'
+            'ffmpegthumbnailer: miniaturas de vídeo'
+            'rclone: Google Drive'
+            '7zip: extraer .7z y .rar'
+            'xdg-utils: abrir archivos con su aplicación')
+provides=('nexo-file-manager')
+conflicts=('nexo-file-manager')
+source_x86_64=("$url/releases/download/v$pkgver/nexo-$pkgver-linux-x86_64.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/nexo-$pkgver-linux-aarch64.tar.gz")
+# Se rellenan con `updpkgsums` después de publicar la versión (deben coincidir con SHA256SUMS)
+sha256sums_x86_64=('PENDIENTE')
+sha256sums_aarch64=('PENDIENTE')
+
+package() {
+    cd "nexo-$pkgver-linux-$CARCH"
+    local id=io.github.juniormm22.Nexo
+    install -Dm755 bin/nexo "$pkgdir/usr/bin/nexo"
+    install -Dm644 "packaging/$id.desktop" "$pkgdir/usr/share/applications/$id.desktop"
+    install -Dm644 "packaging/$id.metainfo.xml" "$pkgdir/usr/share/metainfo/$id.metainfo.xml"
+    install -Dm644 assets/icon-light.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

@@ -1,0 +1,16 @@
+# Avisa con un pull request cuando hay versiones nuevas (o parches de seguridad)
+# de las librerías de Rust y de las acciones de GitHub.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dependencias-menores:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

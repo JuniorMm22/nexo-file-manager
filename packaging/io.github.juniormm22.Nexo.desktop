@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Explorador de archivos
+GenericName=Gestor de archivos
+Comment=Explora tus archivos con pestañas, panel doble, grupos, vista previa y terminal
+Comment[en]=Browse your files with tabs, dual pane, grouping, preview and a built-in terminal
+GenericName[en]=File Manager
+Exec=nexo %U
+Icon=io.github.juniormm22.Nexo
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+StartupNotify=true
+StartupWMClass=io.github.juniormm22.Nexo
+Keywords=nexo;archivos;carpetas;explorador;gestor;files;folder;file manager;explorer;
+Actions=nueva-ventana;descargas;
+
+[Desktop Action nueva-ventana]
+Name=Nueva ventana
+Exec=nexo
+
+[Desktop Action descargas]
+Name=Abrir Descargas
+Exec=nexo --descargas

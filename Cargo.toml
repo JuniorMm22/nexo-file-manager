@@ -1,0 +1,94 @@
+[package]
+name = "nexo-file-manager"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Explorador de archivos para Linux al estilo de Windows 11, hecho en Rust"
+license = "GPL-3.0-or-later"
+authors = ["JuniorMm22"]
+repository = "https://github.com/JuniorMm22/nexo-file-manager"
+homepage = "https://github.com/JuniorMm22/nexo-file-manager"
+readme = "README.md"
+keywords = ["file-manager", "linux", "egui", "explorer", "gnome"]
+categories = ["filesystem", "gui"]
+
+[[bin]]
+name = "nexo"
+path = "src/main.rs"
+
+[dependencies]
+dirs = "7.0.0"
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
+egui_commonmark = { version = "0.18", default-features = false }
+egui_extras = { version = "0.29", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico"] }
+jiff = "0.2"
+libc = "0.2.191"
+md5 = "0.8.1"
+open = "5.4.5"
+portable-pty = "0.9.0"
+regex = "1.13.2"
+resvg = { version = "0.50.0", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+trash = "5.4.0"
+vt100 = "0.18.1"
+winit = { version = "=0.30.13", default-features = false, features = ["wayland", "wayland-dlopen", "wayland-csd-adwaita", "x11", "rwh_06"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+# Compilación de publicación: optimizada, sin símbolos de depuración y sin rutas de la máquina
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"
+
+# Paquete .deb (cargo deb)
+[package.metadata.deb]
+name = "nexo-file-manager"
+maintainer = "JuniorMm22 <JuniorMm22@users.noreply.github.com>"
+copyright = "2026, JuniorMm22"
+license-file = ["LICENSE", "0"]
+section = "utils"
+priority = "optional"
+depends = "libc6 (>= 2.31), libxkbcommon0, libegl1, libglib2.0-bin"
+recommends = "gvfs-backends, udisks2, poppler-utils, xdg-utils, policykit-1 | pkexec"
+suggests = "rclone, ffmpegthumbnailer, 7zip"
+extended-description = """\
+Gestor de archivos con pestañas, panel doble, agrupación y filtros por tipo, \
+casillas de selección, vista previa, renombrado masivo, deshacer, terminal \
+integrada, análisis de espacio, duplicados, etiquetas de colores y acceso a \
+Google Drive (rclone), OneDrive y discos sin montar."""
+assets = [
+    ["target/release/nexo", "usr/bin/", "755"],
+    ["packaging/io.github.juniormm22.Nexo.desktop", "usr/share/applications/", "644"],
+    ["packaging/io.github.juniormm22.Nexo.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["assets/icon-light.svg", "usr/share/icons/hicolor/scalable/apps/io.github.juniormm22.Nexo.svg", "644"],
+    ["README.md", "usr/share/doc/nexo-file-manager/", "644"],
+]
+
+# Paquete .rpm (cargo generate-rpm). Las dependencias se piden por nombre de librería
+# para que el mismo .rpm sirva en Fedora y en openSUSE.
+[package.metadata.generate-rpm]
+name = "nexo-file-manager"
+license = "GPL-3.0-or-later"
+summary = "Explorador de archivos al estilo de Windows 11, hecho en Rust"
+assets = [
+    { source = "target/release/nexo", dest = "/usr/bin/nexo", mode = "755" },
+    { source = "packaging/io.github.juniormm22.Nexo.desktop", dest = "/usr/share/applications/io.github.juniormm22.Nexo.desktop", mode = "644" },
+    { source = "packaging/io.github.juniormm22.Nexo.metainfo.xml", dest = "/usr/share/metainfo/io.github.juniormm22.Nexo.metainfo.xml", mode = "644" },
+    { source = "assets/icon-light.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.juniormm22.Nexo.svg", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/nexo-file-manager/LICENSE", mode = "644", doc = true },
+    { source = "README.md", dest = "/usr/share/doc/nexo-file-manager/README.md", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+"libxkbcommon.so.0()(64bit)" = "*"
+"libEGL.so.1()(64bit)" = "*"
+"/usr/bin/gio" = "*"
+
+[package.metadata.generate-rpm.recommends]
+udisks2 = "*"
+poppler-utils = "*"
+xdg-utils = "*"

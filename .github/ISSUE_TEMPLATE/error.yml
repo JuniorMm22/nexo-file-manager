@@ -1,0 +1,45 @@
+name: Reportar un error
+description: Algo no funciona como debería
+labels: [error]
+body:
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: ¿Qué pasa?
+      description: Describe el error y qué esperabas que pasara.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para que ocurra
+      placeholder: |
+        1. Abrir la carpeta…
+        2. Hacer clic en…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Nexo
+      description: Sale con `nexo --version`
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Distribución y escritorio
+      placeholder: Fedora 45 con GNOME 50, Wayland
+    validations:
+      required: true
+  - type: dropdown
+    id: instalacion
+    attributes:
+      label: ¿Cómo lo instalaste?
+      options: [".deb", ".rpm", AppImage, AUR, Gentoo, "instalar.sh", Compilado desde el código]
+  - type: textarea
+    id: registro
+    attributes:
+      label: Mensajes de error (opcional)
+      description: Si abres Nexo desde una terminal con `nexo`, pega aquí lo que aparezca. Revisa que no incluya datos personales.
+      render: text

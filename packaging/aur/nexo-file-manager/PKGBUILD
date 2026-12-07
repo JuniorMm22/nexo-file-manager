@@ -1,0 +1,53 @@
+# Maintainer: JuniorMm22 <JuniorMm22@users.noreply.github.com>
+# Paquete desde el código fuente: se compila en tu equipo.
+pkgname=nexo-file-manager
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Explorador de archivos al estilo de Windows 11, hecho en Rust"
+arch=('x86_64' 'aarch64')
+url="https://github.com/JuniorMm22/nexo-file-manager"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'gcc-libs' 'libxkbcommon' 'libglvnd' 'glib2')
+makedepends=('cargo')
+optdepends=('gvfs: cuentas en línea y ubicaciones de red'
+            'udisks2: montar discos sin montar'
+            'polkit: abrir como administrador'
+            'poppler: vista previa de PDF'
+            'ffmpegthumbnailer: miniaturas de vídeo'
+            'rclone: Google Drive'
+            '7zip: extraer .7z y .rar'
+            'xdg-utils: abrir archivos con su aplicación')
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# Se rellena con `updpkgsums` después de crear la etiqueta v$pkgver
+sha256sums=('PENDIENTE')
+
+prepare() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    export CARGO_TARGET_DIR=target
+    cargo build --frozen --release
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo test --frozen --release
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    local id=io.github.juniormm22.Nexo
+    install -Dm755 target/release/nexo "$pkgdir/usr/bin/nexo"
+    install -Dm644 "packaging/$id.desktop" "$pkgdir/usr/share/applications/$id.desktop"
+    install -Dm644 "packaging/$id.metainfo.xml" "$pkgdir/usr/share/metainfo/$id.metainfo.xml"
+    install -Dm644 assets/icon-light.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/$id.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

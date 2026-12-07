@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Explorador de archivos — versión para tema OSCURO (bordes y azules más claros para que se vea sobre negro) -->
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a4659"/>
+      <stop offset="1" stop-color="#161d29"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5aaeff"/>
+      <stop offset="1" stop-color="#1663e8"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b8e6ff"/>
+      <stop offset="1" stop-color="#6cc0ff"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="sombra" x="-10%" y="-10%" width="120%" height="135%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity=".45"/>
+    </filter>
+  </defs>
+  <g filter="url(#sombra)">
+    <!-- Parte de atrás con pestaña (con borde claro para que no se pierda en fondos oscuros) -->
+    <path d="M76 96h112c11 0 21 4 28 12l26 26h178c24 0 44 20 44 44v222c0 24-20 44-44 44H76c-24 0-44-20-44-44V140c0-24 20-44 44-44z" fill="url(#back)" stroke="#5b6b85" stroke-width="4"/>
+    <!-- Hojas asomando -->
+    <rect x="70" y="150" width="372" height="210" rx="16" fill="#c9d6e8"/>
+    <rect x="86" y="136" width="340" height="214" rx="16" fill="#f4f8fd"/>
+    <rect x="118" y="168" width="150" height="14" rx="7" fill="#b9c7da"/>
+    <rect x="118" y="194" width="220" height="14" rx="7" fill="#d3ddea"/>
+    <!-- Frente azul -->
+    <path d="M32 220c0-24 20-44 44-44h360c24 0 44 20 44 44v190c0 24-20 44-44 44H76c-24 0-44-20-44-44z" fill="url(#front)"/>
+    <!-- Franja celeste -->
+    <path d="M32 220c0-24 20-44 44-44h360c24 0 44 20 44 44v16H32z" fill="url(#band)"/>
+    <path d="M32 236h448v70c-140 26-300 26-448 0z" fill="url(#shine)"/>
+    <!-- Símbolo de terminal: >_ -->
+    <path d="M122 312l48 32-48 32" fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="194" y="362" width="78" height="22" rx="11" fill="#ffffff"/>
+  </g>
+</svg>
