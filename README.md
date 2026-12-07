@@ -71,7 +71,7 @@ Descarga el archivo para tu sistema desde **[Releases](https://github.com/Junior
 | **Ubuntu, Debian, Linux Mint, Zorin OS, Pop!_OS, elementary** | `sudo apt install ./nexo-file-manager_1.0.0-1_amd64.deb` |
 | **Fedora, RHEL, AlmaLinux, Rocky** | `sudo dnf install ./nexo-file-manager-1.0.0-1.x86_64.rpm` |
 | **openSUSE** (Tumbleweed y Leap) | `sudo zypper install --allow-unsigned-rpm ./nexo-file-manager-1.0.0-1.x86_64.rpm` |
-| **Arch, Manjaro, EndeavourOS** | AUR: `yay -S nexo-file-manager-bin` (precompilado) o `yay -S nexo-file-manager` (compila desde el código). Mientras llega al AUR: `updpkgsums && makepkg -si` dentro de [`packaging/aur`](packaging/aur) |
+| **Arch, Manjaro, EndeavourOS** | AUR: `yay -S nexo-file-manager-bin` (precompilado) o `yay -S nexo-file-manager` (compila desde el código). Mientras llega al AUR: `makepkg -si` dentro de [`packaging/aur/nexo-file-manager-bin`](packaging/aur/nexo-file-manager-bin) |
 | **Gentoo** | ebuild en [`packaging/gentoo`](packaging/gentoo) (instrucciones abajo) |
 | **Cualquier otra** | AppImage: `chmod +x Nexo-1.0.0-x86_64.AppImage && ./Nexo-1.0.0-x86_64.AppImage` |
 | **Sin permisos de administrador** | `tar xzf nexo-1.0.0-linux-x86_64.tar.gz && cd nexo-1.0.0-linux-x86_64 && ./instalar.sh` |

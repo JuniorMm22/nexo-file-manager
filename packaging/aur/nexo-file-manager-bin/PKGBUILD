@@ -20,9 +20,9 @@ provides=('nexo-file-manager')
 conflicts=('nexo-file-manager')
 source_x86_64=("$url/releases/download/v$pkgver/nexo-$pkgver-linux-x86_64.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/nexo-$pkgver-linux-aarch64.tar.gz")
-# Se rellenan con `updpkgsums` después de publicar la versión (deben coincidir con SHA256SUMS)
-sha256sums_x86_64=('PENDIENTE')
-sha256sums_aarch64=('PENDIENTE')
+# Coinciden con SHA256SUMS de la versión publicada
+sha256sums_x86_64=('e49f3cf9ef2f4b4576ef5c0bc70bc9893fc672dd18d9a213ce1adeb6790e4811')
+sha256sums_aarch64=('47f6253db7eac48635348da7c37dbb74d6d436a4e771556b40d7b1b0f2bce966')
 
 package() {
     cd "nexo-$pkgver-linux-$CARCH"
