@@ -114,12 +114,18 @@ jobs:
         with:
           subject-path: dist/*
 
-      - name: Crear la versión
+      - name: Crear la versión (o completar la que se creó desde la web)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOTAS="$(awk "/^## \\[${GITHUB_REF_NAME#v}\\]/{f=1;next} /^## \\[/{f=0} /^\\[/{next} f" CHANGELOG.md)"
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Nexo ${GITHUB_REF_NAME#v}" \
-            --notes "$NOTAS"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "Nexo ${GITHUB_REF_NAME#v}" --notes "$NOTAS"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Nexo ${GITHUB_REF_NAME#v}" \
+              --notes "$NOTAS"
+          fi
