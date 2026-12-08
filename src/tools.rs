@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::io::Read;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -62,7 +61,7 @@ fn scan_dir(path: &Path, dev: u64, st: &ScanState) -> Node {
         }
         if m.is_dir() {
             // No cruzar a otros discos ni a /proc, /sys…
-            if m.dev() != dev {
+            if crate::sys::device_id(&m, &it.path()) != dev {
                 continue;
             }
             let child = scan_dir(&it.path(), dev, st);
@@ -71,8 +70,7 @@ fn scan_dir(path: &Path, dev: u64, st: &ScanState) -> Node {
             node.children.push(child);
         } else {
             // Espacio real en disco (bloques), como du
-            let sz = (m.blocks() * 512).max(m.len().min(4096));
-            let sz = if m.blocks() == 0 { m.len() } else { sz };
+            let sz = crate::sys::size_on_disk(&m);
             node.size += sz;
             node.files += 1;
             st.scanned_bytes.fetch_add(sz, Ordering::Relaxed);
@@ -117,7 +115,9 @@ pub fn spawn_scan(root: PathBuf, ctx: eframe::egui::Context) -> Arc<ScanState> {
     });
     let s2 = st.clone();
     std::thread::spawn(move || {
-        let dev = std::fs::metadata(&root).map(|m| m.dev()).unwrap_or(0);
+        let dev = std::fs::metadata(&root)
+            .map(|m| crate::sys::device_id(&m, &root))
+            .unwrap_or(0);
         let node = scan_dir(&root, dev, &s2);
         *s2.result.lock().unwrap() = Some(node);
         s2.done.store(true, Ordering::Relaxed);
@@ -290,7 +290,11 @@ pub fn spawn_duplicates(
                     stack.push(it.path());
                 } else if m.is_file() && m.len() >= min_size {
                     // Los enlaces duros apuntan al mismo archivo: no son duplicados
-                    if seen_inodes.insert((m.dev(), m.ino())) {
+                    let unseen = match crate::sys::file_id(&m) {
+                        Some(id) => seen_inodes.insert(id),
+                        None => true,
+                    };
+                    if unseen {
                         by_size.entry(m.len()).or_default().push(it.path());
                     }
                 }

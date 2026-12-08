@@ -5,7 +5,6 @@
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 type Key = (PathBuf, u32);
@@ -172,7 +171,7 @@ fn load(path: &Path, size: u32) -> Option<ColorImage> {
     }
     let tmp = private_tmp()?.join(format!("{hash}-{size}"));
     if ext == "pdf" && crate::ops::which("pdftoppm").is_some() {
-        let ok = Command::new("pdftoppm")
+        let ok = crate::sys::cmd("pdftoppm")
             .args([
                 "-png",
                 "-f",
@@ -199,7 +198,7 @@ fn load(path: &Path, size: u32) -> Option<ColorImage> {
         && crate::ops::which("ffmpegthumbnailer").is_some()
     {
         let png = tmp.with_extension("png");
-        let ok = Command::new("ffmpegthumbnailer")
+        let ok = crate::sys::cmd("ffmpegthumbnailer")
             .arg("-i")
             .arg(path)
             .arg("-o")
@@ -239,18 +238,7 @@ pub fn text_preview(path: &Path) -> Option<String> {
 /// No se usa /tmp, que es compartido: otro usuario del equipo podría dejar ahí un enlace
 /// con el mismo nombre para que pdftoppm o ffmpegthumbnailer sobrescriban otro archivo.
 fn private_tmp() -> Option<std::path::PathBuf> {
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let dir = dirs::cache_dir()?.join("nexo").join("tmp");
-    if !dir.is_dir() {
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&dir)
-            .ok()?;
-    }
-    let meta = std::fs::symlink_metadata(&dir).ok()?;
-    if !meta.is_dir() || meta.permissions().mode() & 0o077 != 0 {
-        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
-    }
+    crate::sys::make_private_dir(&dir)?;
     Some(dir)
 }

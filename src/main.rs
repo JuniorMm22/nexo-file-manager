@@ -1,6 +1,7 @@
 //! Nexo — Explorador de archivos para Linux escrito en Rust.
 //! Copyright (C) 2026 JuniorMm22 — Licencia GPL-3.0-or-later (ver LICENSE).
 #![allow(clippy::type_complexity)]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
 mod apps;
@@ -11,6 +12,7 @@ mod icon;
 mod online;
 mod ops;
 mod pane;
+mod sys;
 mod tags;
 mod term;
 mod theme;
@@ -24,7 +26,11 @@ use eframe::egui;
 /// y del icono para que GNOME (Wayland) muestre el icono correcto en el dock.
 pub const APP_ID: &str = "io.github.juniormm22.Nexo";
 pub const REPO_URL: &str = "https://github.com/JuniorMm22/nexo-file-manager";
+/// En Windows se llama solo «Nexo»: «Explorador de archivos» es el nombre del explorador de Windows
+#[cfg(not(windows))]
 pub const APP_NAME: &str = "Explorador de archivos";
+#[cfg(windows)]
+pub const APP_NAME: &str = "Nexo";
 
 fn main() -> eframe::Result<()> {
     config::migrate_old_config();

@@ -58,13 +58,20 @@ impl Account {
     }
 }
 
+/// Donde gvfs monta las cuentas en línea y los servidores (solo Linux)
+#[cfg(unix)]
 pub fn gvfs_root() -> PathBuf {
     let uid = unsafe { libc::getuid() };
     PathBuf::from(format!("/run/user/{uid}/gvfs"))
 }
 
+#[cfg(windows)]
+pub fn gvfs_root() -> PathBuf {
+    PathBuf::from(r"\\?\nexo-sin-gvfs")
+}
+
 pub fn is_remote(p: &Path) -> bool {
-    p.starts_with(gvfs_root())
+    cfg!(unix) && p.starts_with(gvfs_root())
 }
 
 /// En Google Drive (y a veces OneDrive) los nombres en disco son identificadores;
@@ -239,6 +246,34 @@ fn guess_uri(p: Provider, identity: &str) -> Option<String> {
     }
 }
 
+/// En Windows las nubes son carpetas que sincroniza su propio programa
+#[cfg(windows)]
+pub fn scan() -> Vec<Account> {
+    crate::sys::cloud_folders()
+        .into_iter()
+        .map(|(kind, path)| {
+            let provider = match kind.as_str() {
+                "onedrive" => Provider::OneDrive,
+                "google" => Provider::Google,
+                "dropbox" => Provider::Dropbox,
+                _ => Provider::Red,
+            };
+            let identity = if kind == "icloud" {
+                "iCloud Drive".to_string()
+            } else {
+                path.display().to_string()
+            };
+            Account {
+                provider,
+                identity,
+                uri: None,
+                path: Some(path),
+            }
+        })
+        .collect()
+}
+
+#[cfg(unix)]
 pub fn scan() -> Vec<Account> {
     let root = gvfs_root();
     let mounted: Vec<(String, HashMap<String, String>, PathBuf)> = std::fs::read_dir(&root)

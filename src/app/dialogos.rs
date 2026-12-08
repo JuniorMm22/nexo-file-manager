@@ -631,7 +631,8 @@ impl ExploraApp {
                                     );
                                 }
                             });
-                        if !e.is_dir {
+                        // Windows no tiene permiso de ejecución: lo decide la extensión (.exe)
+                        if !e.is_dir && !crate::sys::IS_WINDOWS {
                             ui.separator();
                             if ui
                                 .checkbox(
@@ -785,8 +786,12 @@ impl ExploraApp {
                         ui.add(egui::TextEdit::singleline(pass).password(true).hint_text("opcional").desired_width(300.0));
                         ui.end_row();
                     });
-                    ui.label(RichText::new("Ejemplos: smb://pc/carpeta (Windows)  ·  sftp://usuario@servidor  ·  ftp://servidor  ·  davs://nube.com/remote.php/dav").small().color(dim));
-                    ui.label(RichText::new("Para sftp a un servidor nuevo, conéctate una vez con ssh para aceptar su llave.").small().color(dim));
+                    if crate::sys::IS_WINDOWS {
+                        ui.label(RichText::new("Carpetas compartidas de otro equipo: smb://pc/carpeta  ·  también puedes escribir \\\\pc\\carpeta en la barra de direcciones").small().color(dim));
+                    } else {
+                        ui.label(RichText::new("Ejemplos: smb://pc/carpeta (Windows)  ·  sftp://usuario@servidor  ·  ftp://servidor  ·  davs://nube.com/remote.php/dav").small().color(dim));
+                        ui.label(RichText::new("Para sftp a un servidor nuevo, conéctate una vez con ssh para aceptar su llave.").small().color(dim));
+                    }
                     if !error.is_empty() {
                         ui.colored_label(Color32::from_rgb(0xd1, 0x34, 0x38), error.as_str());
                     }

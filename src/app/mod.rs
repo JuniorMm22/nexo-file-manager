@@ -342,7 +342,7 @@ impl ExploraApp {
             md_cache: Default::default(),
             partitions: vec![],
             os_names: HashMap::new(),
-            is_root: unsafe { libc::getuid() } == 0,
+            is_root: crate::sys::is_admin(),
             term: None,
             term_open: false,
             term_rect: None,

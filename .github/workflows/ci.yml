@@ -54,6 +54,36 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --locked
 
+  windows:
+    name: Windows (clippy, pruebas y compilación)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Rust estable
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (sin avisos)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Pruebas
+        run: cargo test --locked
+
+      - name: Compilar
+        run: cargo build --release --locked
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexo-windows-prueba
+          path: target/release/nexo.exe
+          retention-days: 7
+
   dependencias:
     name: Licencias y vulnerabilidades (cargo-deny)
     runs-on: ubuntu-24.04

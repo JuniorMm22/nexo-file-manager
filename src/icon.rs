@@ -54,6 +54,11 @@ fn user_icon_path() -> Option<PathBuf> {
 /// Pone en ~/.local/share/icons la versión del icono que corresponde al tema actual.
 /// Ese icono tiene prioridad sobre el del sistema, así que el menú de aplicaciones y el dock
 /// muestran la versión clara u oscura según el tema.
+/// El icono del menú de aplicaciones cambia con el tema (solo en Linux; en Windows va dentro del .exe)
+#[cfg(windows)]
+pub fn install_user_icon(_dark: bool) {}
+
+#[cfg(unix)]
 pub fn install_user_icon(dark: bool) {
     if in_flatpak() {
         return;
@@ -91,5 +96,22 @@ mod tests {
             // Debe tener partes visibles (no todo transparente)
             assert!(px.chunks(4).filter(|p| p[3] > 200).count() > 1000);
         }
+    }
+
+    /// Genera assets/icon.ico (el icono del .exe y del instalador de Windows) a partir del SVG.
+    /// Para regenerarlo: cargo test genera_icono_windows -- --ignored
+    #[test]
+    #[ignore]
+    fn genera_icono_windows() {
+        use image::ExtendedColorType;
+        use image::codecs::ico::{IcoEncoder, IcoFrame};
+        let mut frames = Vec::new();
+        for size in [16u32, 24, 32, 48, 64, 128, 256] {
+            let px = render_rgba(false, size).unwrap();
+            frames.push(IcoFrame::as_png(&px, size, size, ExtendedColorType::Rgba8).unwrap());
+        }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.ico");
+        let f = std::fs::File::create(path).unwrap();
+        IcoEncoder::new(f).encode_images(&frames).unwrap();
     }
 }

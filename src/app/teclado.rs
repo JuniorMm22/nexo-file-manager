@@ -78,8 +78,14 @@ impl ExploraApp {
             actions.push(Action::Cut(sel.clone()));
         }
         if paste_ev && !searching {
-            if let Some(t) = &paste_text {
-                let (paths, cut) = ops::parse_clipboard_paths(t);
+            // Archivos copiados en otro gestor: en Windows vienen en el formato del Explorador;
+            // en Linux, como texto con el formato de Nautilus
+            let external = if crate::sys::IS_WINDOWS {
+                crate::sys::clipboard_files()
+            } else {
+                paste_text.as_deref().map(ops::parse_clipboard_paths)
+            };
+            if let Some((paths, cut)) = external {
                 let internal_same = self
                     .clip
                     .as_ref()
@@ -307,13 +313,14 @@ impl ExploraApp {
             if m.shift {
                 return TransferMode::Move;
             }
-            use std::os::unix::fs::MetadataExt;
-            let d1 = drag
-                .paths
-                .first()
-                .and_then(|p| std::fs::metadata(p).ok())
-                .map(|x| x.dev());
-            let d2 = std::fs::metadata(dest).ok().map(|x| x.dev());
+            let d1 = drag.paths.first().and_then(|p| {
+                std::fs::metadata(p)
+                    .ok()
+                    .map(|x| crate::sys::device_id(&x, p))
+            });
+            let d2 = std::fs::metadata(dest)
+                .ok()
+                .map(|x| crate::sys::device_id(&x, dest));
             if d1.is_some() && d1 == d2 {
                 TransferMode::Move
             } else {

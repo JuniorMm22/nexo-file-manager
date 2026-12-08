@@ -86,6 +86,10 @@ fn walk(v: &Value, out: &mut Vec<Partition>, parent_removable: bool) {
 
 /// Particiones con un sistema de archivos útil que no están montadas.
 pub fn unmounted() -> Vec<Partition> {
+    // En Windows todas las particiones que Windows entiende ya tienen letra
+    if cfg!(windows) {
+        return Vec::new();
+    }
     let Ok(o) = Command::new("lsblk")
         .args([
             "-J",
@@ -116,6 +120,9 @@ pub fn unmounted() -> Vec<Partition> {
 
 /// Monta la partición y devuelve dónde quedó (normalmente /run/media/usuario/ETIQUETA).
 pub fn mount(device: &str) -> Result<PathBuf, String> {
+    if cfg!(windows) {
+        return Err("En Windows las unidades se montan solas".into());
+    }
     let o = Command::new("udisksctl")
         .env("LC_ALL", "C.UTF-8")
         .args(["mount", "-b", device])

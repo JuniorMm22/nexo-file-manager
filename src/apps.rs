@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Debug)]
@@ -115,7 +114,7 @@ pub fn mime_of(path: &Path) -> String {
     if path.is_dir() {
         return "inode/directory".into();
     }
-    if let Ok(o) = Command::new("gio")
+    if let Ok(o) = crate::sys::cmd("gio")
         .env("LC_ALL", "C.UTF-8")
         .args(["info", "-a", "standard::content-type"])
         .arg(path)
@@ -127,7 +126,7 @@ pub fn mime_of(path: &Path) -> String {
             }
         }
     }
-    if let Ok(o) = Command::new("xdg-mime")
+    if let Ok(o) = crate::sys::cmd("xdg-mime")
         .args(["query", "filetype"])
         .arg(path)
         .output()
@@ -141,7 +140,7 @@ pub fn mime_of(path: &Path) -> String {
 }
 
 pub fn default_app(mime: &str) -> Option<String> {
-    let o = Command::new("xdg-mime")
+    let o = crate::sys::cmd("xdg-mime")
         .args(["query", "default", mime])
         .output()
         .ok()?;
@@ -166,7 +165,7 @@ pub fn handles(app: &DesktopApp, mime: &str) -> bool {
 }
 
 pub fn launch(app: &DesktopApp, files: &[PathBuf]) -> Result<(), String> {
-    let mut c = Command::new("gio");
+    let mut c = crate::sys::cmd("gio");
     c.arg("launch").arg(&app.file);
     for f in files {
         c.arg(f);
@@ -177,7 +176,7 @@ pub fn launch(app: &DesktopApp, files: &[PathBuf]) -> Result<(), String> {
 }
 
 pub fn set_default(app: &DesktopApp, mime: &str) -> Result<(), String> {
-    let o = Command::new("xdg-mime")
+    let o = crate::sys::cmd("xdg-mime")
         .args(["default", &app.id, mime])
         .output()
         .map_err(|e| e.to_string())?;

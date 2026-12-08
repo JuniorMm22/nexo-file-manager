@@ -218,7 +218,14 @@ impl ExploraApp {
             }
             Action::Undo => self.do_undo(),
             Action::OpenWith(paths) => {
-                if let Some(first) = paths.first() {
+                // En Windows se usa su propio diálogo «Abrir con»
+                if crate::sys::IS_WINDOWS {
+                    if let Some(first) = paths.first()
+                        && let Err(e) = crate::sys::open_with_dialog(first)
+                    {
+                        self.toast(e, true);
+                    }
+                } else if let Some(first) = paths.first() {
                     let mime = apps::mime_of(first);
                     let default = apps::default_app(&mime);
                     self.dialog = Some(Dialog::OpenWith {
@@ -595,13 +602,18 @@ impl ExploraApp {
     }
 
     pub(super) fn set_system_clipboard(&self, ctx: &egui::Context, v: &[PathBuf], cut: bool) {
+        // En Windows, el mismo formato del Explorador: así se puede pegar allí y viceversa
+        if crate::sys::IS_WINDOWS {
+            crate::sys::set_clipboard_files(v, cut);
+            return;
+        }
         // Mismo formato que Nautilus: así se puede pegar en Archivos/Nemo y viceversa.
         let mut s = format!(
             "x-special/nautilus-clipboard\n{}\n",
             if cut { "cut" } else { "copy" }
         );
         for p in v {
-            s.push_str(&ops::file_uri(p));
+            s.push_str(&crate::sys::file_uri(p));
             s.push('\n');
         }
         ctx.copy_text(s);

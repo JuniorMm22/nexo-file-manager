@@ -2,7 +2,6 @@
 
 use eframe::egui::Color32;
 use std::cmp::Ordering;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering as AtOrd};
@@ -221,9 +220,9 @@ pub fn entry_from_path(path: &Path) -> Option<Entry> {
         .unwrap_or_else(|| path.to_string_lossy().to_string());
     let is_dir = meta.is_dir();
     let (stem, ext) = split_name(&name, is_dir);
-    let mode = meta.permissions().mode();
+    let mode = crate::sys::mode(&meta, path);
     Some(Entry {
-        hidden: name.starts_with('.'),
+        hidden: crate::sys::is_hidden(&name, &meta),
         category: category_for(&ext, is_dir, mode),
         path: path.to_path_buf(),
         name,
@@ -527,18 +526,7 @@ pub fn fmt_mode(mode: u32, is_dir: bool) -> String {
 }
 
 pub fn owner_of(path: &Path) -> String {
-    std::fs::metadata(path)
-        .map(|m| {
-            let uid = m.uid();
-            let name = std::fs::read_to_string("/etc/passwd").ok().and_then(|p| {
-                p.lines().find_map(|l| {
-                    let f: Vec<&str> = l.split(':').collect();
-                    (f.len() > 2 && f[2] == uid.to_string()).then(|| f[0].to_string())
-                })
-            });
-            name.unwrap_or_else(|| uid.to_string())
-        })
-        .unwrap_or_default()
+    crate::sys::owner_of(path)
 }
 
 // ----------------------------------------------------------------- filtros
@@ -633,63 +621,24 @@ pub fn spawn_search(
 
 // ----------------------------------------------------------------- discos
 
-pub struct DiskSpace {
-    pub total: u64,
-    pub free: u64,
-}
+pub use crate::sys::DiskSpace;
 
 pub fn disk_space(path: &Path) -> Option<DiskSpace> {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-    let c = CString::new(path.as_os_str().as_bytes()).ok()?;
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    let r = unsafe { libc::statvfs(c.as_ptr(), &mut st) };
-    if r != 0 {
-        return None;
-    }
-    let bs = st.f_frsize as u64;
-    Some(DiskSpace {
-        total: st.f_blocks as u64 * bs,
-        free: st.f_bavail as u64 * bs,
-    })
+    crate::sys::disk_space(path)
 }
 
-pub struct Mount {
-    pub path: PathBuf,
-    pub label: String,
-}
+/// Unidades y puntos de montaje de la barra lateral
+pub type Mount = crate::sys::Drive;
 
 pub fn mounts() -> Vec<Mount> {
-    let mut v = vec![Mount {
-        path: "/".into(),
-        label: "Sistema (/)".into(),
-    }];
-    if let Ok(s) = std::fs::read_to_string("/proc/mounts") {
-        for line in s.lines() {
-            let f: Vec<&str> = line.split_whitespace().collect();
-            if f.len() < 3 {
-                continue;
-            }
-            let mp = f[1].replace("\\040", " ");
-            let interesting = mp.starts_with("/media/")
-                || mp.starts_with("/run/media/")
-                || mp.starts_with("/mnt/");
-            if interesting && !v.iter().any(|m| m.path == Path::new(&mp)) {
-                let label = Path::new(&mp)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or(mp.clone());
-                v.push(Mount {
-                    path: mp.into(),
-                    label,
-                });
-            }
-        }
-    }
-    v
+    crate::sys::drives()
 }
 
+/// Carpeta de la papelera en Linux. En Windows la papelera se abre en el Explorador.
 pub fn trash_files_dir() -> Option<PathBuf> {
+    if cfg!(windows) {
+        return None;
+    }
     dirs::data_dir().map(|d| d.join("Trash").join("files"))
 }
 

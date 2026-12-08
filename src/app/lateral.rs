@@ -73,8 +73,21 @@ impl ExploraApp {
                         let _ = std::fs::create_dir_all(&t);
                         places.push(("🗑", "Papelera".into(), t));
                     }
+                    // En Windows la papelera de reciclaje se abre en el Explorador
+                    let recycle_bin = PathBuf::from("shell:RecycleBinFolder");
+                    if crate::sys::IS_WINDOWS {
+                        places.push(("🗑", "Papelera de reciclaje".into(), recycle_bin.clone()));
+                    }
                     for (icon, label, path) in places {
                         let r = self.place(ui, icon, &label, &path, &current, None);
+                        if path == recycle_bin {
+                            if r.clicked()
+                                && let Err(e) = crate::sys::open_recycle_bin()
+                            {
+                                self.toast(e, true);
+                            }
+                            continue;
+                        }
                         if r.clicked() {
                             actions.push(Action::Navigate(ai, path.clone()));
                         }
@@ -128,7 +141,7 @@ impl ExploraApp {
                     }
                     ui.add_space(8.0);
                     section(ui, "💽 Unidades", self.pal.text_dim);
-                    let mounts: Vec<(PathBuf, String, Option<(u64, u64)>)> = self
+                    let mounts: Vec<(PathBuf, String, Option<(u64, u64)>, bool)> = self
                         .mounts
                         .iter()
                         .map(|(m, s)| {
@@ -136,12 +149,11 @@ impl ExploraApp {
                                 Some(os) => format!("{os} ({})", m.label),
                                 None => m.label.clone(),
                             };
-                            (m.path.clone(), label, s.as_ref().map(|s| (s.free, s.total)))
+                            (m.path.clone(), label, s.as_ref().map(|s| (s.free, s.total)), m.removable)
                         })
                         .collect();
-                    for (path, label, space) in mounts {
+                    for (path, label, space, removable) in mounts {
                         let r = self.place(ui, "💽", &label, &path, &current, space);
-                        let removable = path.starts_with("/media") || path.starts_with("/run/media");
                         let mut ejected = false;
                         if removable {
                             let er = egui::Rect::from_center_size(pos2(r.rect.right() - 16.0, r.rect.top() + 15.0), vec2(24.0, 22.0));
@@ -231,7 +243,10 @@ impl ExploraApp {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
         let active = current == path;
         let dragging = self.drag.is_some();
-        let is_target = dragging && resp.contains_pointer() && !path.starts_with("/proc");
+        let is_target = dragging
+            && resp.contains_pointer()
+            && !path.starts_with("/proc")
+            && !path.to_string_lossy().starts_with("shell:");
         if is_target {
             self.drop_target = Some(path.to_path_buf());
         }

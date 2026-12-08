@@ -4,7 +4,6 @@
 use crate::config::ConflictPolicy;
 use std::fs;
 use std::io::{Read, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -126,7 +125,8 @@ fn copy_file(
     if meta.file_type().is_symlink() {
         let target = fs::read_link(src)?;
         let _ = fs::remove_file(dst);
-        std::os::unix::fs::symlink(target, dst)?;
+        let is_dir = fs::metadata(src).map(|m| m.is_dir()).unwrap_or(false);
+        crate::sys::symlink(&target, dst, is_dir)?;
         return Ok(());
     }
     let mut r = fs::File::open(src)?;
@@ -434,6 +434,9 @@ pub fn restore_by_original(paths: Vec<PathBuf>, prog: &Mutex<Progress>) {
 
 /// Expulsa / desmonta una unidad (USB, disco externo).
 pub fn eject(path: &Path) -> Result<(), String> {
+    if crate::sys::IS_WINDOWS {
+        return crate::sys::eject(path);
+    }
     for args in [["mount", "-e"], ["mount", "-u"]] {
         if let Ok(o) = Command::new("gio")
             .env("LC_ALL", "C.UTF-8")
@@ -461,6 +464,9 @@ pub fn eject(path: &Path) -> Result<(), String> {
 
 /// Conecta a un servidor (smb://, sftp://, ftp://, davs://…) con gio y devuelve su carpeta.
 pub fn mount_server(uri: &str, user: &str, domain: &str, pass: &str) -> Result<PathBuf, String> {
+    if crate::sys::IS_WINDOWS {
+        return windows_share(uri, user, domain, pass);
+    }
     let root = crate::online::gvfs_root();
     let list = || -> Vec<PathBuf> {
         fs::read_dir(&root)
@@ -547,10 +553,39 @@ pub fn mount_server(uri: &str, user: &str, domain: &str, pass: &str) -> Result<P
     Err("Se conectó, pero no encontré la carpeta del servidor".into())
 }
 
+/// En Windows, smb://servidor/carpeta/sub es la ruta \\servidor\carpeta\sub
+pub fn smb_to_unc(uri: &str) -> Option<(PathBuf, PathBuf)> {
+    let rest = uri.strip_prefix("smb://")?.trim_end_matches('/');
+    let parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty()).collect();
+    if parts.len() < 2 {
+        return None;
+    }
+    let share = PathBuf::from(format!("\\\\{}\\{}", parts[0], parts[1]));
+    let full = PathBuf::from(format!("\\\\{}", parts.join("\\")));
+    Some((share, full))
+}
+
+fn windows_share(uri: &str, user: &str, domain: &str, pass: &str) -> Result<PathBuf, String> {
+    let (share, full) = smb_to_unc(uri).ok_or(
+        "En Windows se pueden abrir carpetas compartidas: smb://servidor/carpeta \
+         (también puedes escribir \\\\servidor\\carpeta en la barra de direcciones)",
+    )?;
+    crate::sys::connect_share(&share, user, domain, pass)?;
+    if full.exists() {
+        Ok(full)
+    } else {
+        Err("Se conectó, pero no se puede abrir esa carpeta".into())
+    }
+}
+
 // ------------------------------------------------------------ audio y administrador
 
 /// Reproduce un audio con el primer reproductor de consola que haya instalado.
 pub fn play_audio(path: &Path) -> Result<std::process::Child, String> {
+    if crate::sys::IS_WINDOWS {
+        let _ = path;
+        return Err("En Windows el audio se reproduce con «Abrir»".into());
+    }
     let candidates: [(&str, &[&str]); 6] = [
         ("gst-play-1.0", &["--no-interactive", "-q"]),
         ("ffplay", &["-nodisp", "-autoexit", "-loglevel", "quiet"]),
@@ -594,6 +629,10 @@ fn gui_env() -> Vec<String> {
 
 /// Abre otra ventana del explorador como administrador (root) en esa carpeta.
 pub fn admin_open(dir: &Path) -> Result<(), String> {
+    if crate::sys::IS_WINDOWS {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        return crate::sys::run_as_admin(&exe, dir);
+    }
     if which("pkexec").is_none() {
         return Err("Falta pkexec (polkit)".into());
     }
@@ -612,6 +651,9 @@ pub fn admin_open(dir: &Path) -> Result<(), String> {
 
 /// Edita un archivo del sistema como administrador (admin:// de GNOME o pkexec).
 pub fn admin_edit(file: &Path) -> Result<(), String> {
+    if crate::sys::IS_WINDOWS {
+        return crate::sys::edit_as_admin(file);
+    }
     for bin in ["gnome-text-editor", "gedit"] {
         if which(bin).is_some() {
             return Command::new(bin)
@@ -660,7 +702,7 @@ pub fn list_archive(path: &Path, limit: usize) -> Option<(Vec<(String, u64)>, us
         return Some((v, total));
     }
     if lower.contains(".tar") || lower.ends_with(".tgz") {
-        let o = Command::new("tar").arg("-tvf").arg(path).output().ok()?;
+        let o = crate::sys::cmd("tar").arg("-tvf").arg(path).output().ok()?;
         let text = String::from_utf8_lossy(&o.stdout).to_string();
         let lines: Vec<&str> = text.lines().collect();
         let v = lines
@@ -743,13 +785,14 @@ pub fn compress_zip(
                 if cancel.load(Ordering::Relaxed) {
                     return Ok(());
                 }
+                // Dentro de un .zip las carpetas se separan con «/» (también en Windows)
                 let rel = p
                     .strip_prefix(base)
                     .unwrap_or(&p)
                     .to_string_lossy()
-                    .to_string();
+                    .replace('\\', "/");
                 let meta = fs::symlink_metadata(&p)?;
-                let o = opts.unix_permissions(meta.permissions().mode() & 0o7777);
+                let o = opts.unix_permissions(crate::sys::mode(&meta, &p) & 0o7777);
                 if meta.is_dir() {
                     zw.add_directory(format!("{rel}/"), o)?;
                     for it in fs::read_dir(&p)?.flatten() {
@@ -786,7 +829,7 @@ pub fn compress_zip(
 
 pub fn compress_tar(items: Vec<PathBuf>, out: PathBuf, prog: &Mutex<Progress>) {
     let base = items[0].parent().unwrap_or(Path::new("/")).to_path_buf();
-    let mut cmd = Command::new("tar");
+    let mut cmd = crate::sys::cmd("tar");
     cmd.arg("-czf").arg(&out).arg("-C").arg(&base);
     cmd.arg("--");
     for i in &items {
@@ -830,7 +873,7 @@ pub fn extract(archive: PathBuf, prog: &Mutex<Progress>) {
                 .push(format!("Error al extraer: {e}"));
         }
     } else if lower.contains(".tar") || lower.ends_with(".tgz") {
-        let mut cmd = Command::new("tar");
+        let mut cmd = crate::sys::cmd("tar");
         cmd.arg("--no-same-owner")
             .arg("-xf")
             .arg(&archive)
@@ -838,7 +881,7 @@ pub fn extract(archive: PathBuf, prog: &Mutex<Progress>) {
             .arg(&dest);
         run_cmd(cmd, prog);
     } else if which("7z").is_some() {
-        let mut cmd = Command::new("7z");
+        let mut cmd = crate::sys::cmd(which("7z").unwrap_or_else(|| "7z".into()));
         cmd.arg("x")
             .arg(format!("-o{}", dest.display()))
             .arg("-y")
@@ -846,7 +889,7 @@ pub fn extract(archive: PathBuf, prog: &Mutex<Progress>) {
             .arg(&archive);
         run_cmd(cmd, prog);
     } else if lower.ends_with(".rar") && which("unrar").is_some() {
-        let mut cmd = Command::new("unrar");
+        let mut cmd = crate::sys::cmd(which("unrar").unwrap_or_else(|| "unrar".into()));
         cmd.arg("x").arg("--").arg(&archive).arg(&dest);
         run_cmd(cmd, prog);
     } else {
@@ -875,16 +918,22 @@ fn run_cmd(mut cmd: Command, prog: &Mutex<Progress>) {
 // ------------------------------------------------------------ programas externos
 
 pub fn which(bin: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|d| d.join(bin)).find(|p| {
-        p.is_file()
-            && fs::metadata(p)
-                .map(|m| m.permissions().mode() & 0o111 != 0)
-                .unwrap_or(false)
-    })
+    crate::sys::which(bin)
 }
 
 pub fn open_terminal(dir: &Path, custom: &str) -> Result<String, String> {
+    if crate::sys::IS_WINDOWS && custom.trim().is_empty() {
+        // Terminal de Windows si está; si no, una ventana de PowerShell en esa carpeta
+        if Command::new("wt.exe").arg("-d").arg(dir).spawn().is_ok() {
+            return Ok("Terminal de Windows".into());
+        }
+        return Command::new(crate::sys::default_shell())
+            .arg("-NoExit")
+            .current_dir(dir)
+            .spawn()
+            .map(|_| "PowerShell".to_string())
+            .map_err(|e| format!("PowerShell: {e}"));
+    }
     if !custom.trim().is_empty() {
         let mut parts = custom.split_whitespace();
         let bin = parts.next().unwrap();
@@ -925,6 +974,18 @@ pub fn open_terminal(dir: &Path, custom: &str) -> Result<String, String> {
 }
 
 pub fn open_in_editor(path: &Path) -> Result<(), String> {
+    if crate::sys::IS_WINDOWS {
+        let bin = if which("code").is_some() {
+            "code"
+        } else {
+            "notepad.exe"
+        };
+        return crate::sys::cmd(bin)
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+    }
     for bin in [
         "gnome-text-editor",
         "gedit",
@@ -956,8 +1017,13 @@ fn is_elf(path: &Path) -> bool {
 
 /// ¿Es un programa que se ejecutaría al abrirlo? (tiene permiso de ejecución y es ELF o AppImage)
 pub fn is_program(path: &Path) -> bool {
+    // En Windows los programas se abren como en el Explorador, con las protecciones del
+    // propio Windows (SmartScreen y el aviso de archivos descargados de internet)
+    if crate::sys::IS_WINDOWS {
+        return false;
+    }
     let exec = fs::metadata(path)
-        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .map(|m| m.is_file() && crate::sys::mode(&m, path) & 0o111 != 0)
         .unwrap_or(false);
     let lower = path.to_string_lossy().to_lowercase();
     exec && (lower.ends_with(".appimage") || is_elf(path))
@@ -994,14 +1060,7 @@ pub fn open_file(path: &Path) -> Result<(), String> {
 }
 
 pub fn set_executable(path: &Path, on: bool) -> std::io::Result<()> {
-    let mut p = fs::metadata(path)?.permissions();
-    let m = p.mode();
-    p.set_mode(if on {
-        m | ((m & 0o444) >> 2)
-    } else {
-        m & !0o111
-    });
-    fs::set_permissions(path, p)
+    crate::sys::set_executable(path, on)
 }
 
 /// Lee rutas pegadas desde el portapapeles del sistema (Nautilus, Nemo, Dolphin o texto).
@@ -1015,8 +1074,15 @@ pub fn parse_clipboard_paths(text: &str) -> (Vec<PathBuf>, bool) {
             continue;
         }
         let p = if let Some(rest) = l.strip_prefix("file://") {
-            PathBuf::from(percent_decode(rest))
-        } else if l.starts_with('/') {
+            let d = percent_decode(rest);
+            let b = d.as_bytes();
+            // file:///C:/carpeta → C:\carpeta
+            if b.len() > 2 && b[0] == b'/' && b[2] == b':' {
+                PathBuf::from(d[1..].replace('/', "\\"))
+            } else {
+                PathBuf::from(d)
+            }
+        } else if l.starts_with('/') || (l.len() > 2 && l.as_bytes()[1] == b':') {
             PathBuf::from(l)
         } else {
             continue;
@@ -1048,16 +1114,7 @@ pub fn percent_decode(s: &str) -> String {
 }
 
 pub fn file_uri(path: &Path) -> String {
-    use std::os::unix::ffi::OsStrExt;
-    let mut s = String::from("file://");
-    for &c in path.as_os_str().as_bytes() {
-        if c.is_ascii_alphanumeric() || b"/-._~!$&'()*+,;=:@".contains(&c) {
-            s.push(c as char);
-        } else {
-            s.push_str(&format!("%{c:02X}"));
-        }
-    }
-    s
+    crate::sys::file_uri(path)
 }
 
 #[cfg(test)]
@@ -1161,7 +1218,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod pruebas_seguridad {
     use super::*;
     use std::os::unix::fs::PermissionsExt;

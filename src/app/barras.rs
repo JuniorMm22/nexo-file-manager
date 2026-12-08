@@ -494,7 +494,7 @@ impl ExploraApp {
                                 ui.close_menu();
                             }
                             if ui.button("📊  Analizar todo el disco (/)").clicked() {
-                                actions.push(Action::AnalyzeSpace(PathBuf::from("/")));
+                                actions.push(Action::AnalyzeSpace(crate::sys::system_root()));
                                 ui.close_menu();
                             }
                             if ui.button("🗐  Buscar duplicados aquí").clicked() {

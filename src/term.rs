@@ -36,12 +36,12 @@ impl Terminal {
                 pixel_height: 0,
             })
             .map_err(|e| format!("No se pudo crear la terminal: {e}"))?;
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".into());
+        let shell = crate::sys::default_shell();
         let mut cmd = CommandBuilder::new(&shell);
         let dir = if cwd.is_dir() {
             cwd.to_path_buf()
         } else {
-            dirs::home_dir().unwrap_or_else(|| "/".into())
+            dirs::home_dir().unwrap_or_else(crate::sys::system_root)
         };
         cmd.cwd(&dir);
         cmd.env("TERM", "xterm-256color");
@@ -95,9 +95,7 @@ impl Terminal {
 
     /// Cambia de carpeta escribiendo `cd` en el shell.
     pub fn cd(&mut self, dir: &Path) {
-        let p = dir.to_string_lossy().replace('\'', "'\\''");
-        // Ctrl+U borra lo que hubiera escrito a medias
-        self.write(format!("\x15cd '{p}'\r").as_bytes());
+        self.write(crate::sys::shell_cd(dir).as_bytes());
     }
 
     fn pump(&mut self) {

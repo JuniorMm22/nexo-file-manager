@@ -390,10 +390,19 @@ pub(super) fn address_bar(
             crumbs.push((l, acc.clone()));
         }
     }
+    let mut drive: Option<String> = None;
     for comp in comps {
         acc.push(comp);
         let label = match comp {
-            std::path::Component::RootDir => "💻".to_string(),
+            // En Windows la ruta empieza con «C:» y luego «\\»: se muestran juntas como «C:»
+            std::path::Component::Prefix(p) => {
+                drive = Some(p.as_os_str().to_string_lossy().to_string());
+                continue;
+            }
+            std::path::Component::RootDir => match drive.take() {
+                Some(d) => format!("💽 {d}"),
+                None => "💻".to_string(),
+            },
             c => c.as_os_str().to_string_lossy().to_string(),
         };
         if Some(&acc) == home.as_ref() {

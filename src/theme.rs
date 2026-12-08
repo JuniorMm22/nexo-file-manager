@@ -160,6 +160,13 @@ fn xfce_theme() -> Option<String> {
 }
 
 pub fn detect() -> SystemTheme {
+    // Windows: modo oscuro y color de énfasis de Configuración → Personalización → Colores
+    if crate::sys::IS_WINDOWS {
+        return SystemTheme {
+            dark: crate::sys::windows_dark_mode().unwrap_or(false),
+            accent: crate::sys::windows_accent().map(|(r, g, b)| Color32::from_rgb(r, g, b)),
+        };
+    }
     let gtk_theme = gsettings("gtk-theme").unwrap_or_default();
     let (kde_dark, kde_accent) = kde();
     let dark = match portal_scheme() {
@@ -355,11 +362,17 @@ pub fn apply(ctx: &egui::Context, p: &Palette) {
 /// programa se vea como el resto del escritorio.
 pub fn load_system_font(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
-    let file = Command::new("fc-match")
-        .args(["-f", "%{file}", "sans-serif:style=Regular"])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+    let file = if crate::sys::IS_WINDOWS {
+        // Segoe UI, la fuente de Windows 11
+        let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+        Some(format!("{root}\\Fonts\\segoeui.ttf"))
+    } else {
+        Command::new("fc-match")
+            .args(["-f", "%{file}", "sans-serif:style=Regular"])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+    };
     if let Some(file) = file {
         let lower = file.to_lowercase();
         if (lower.ends_with(".ttf") || lower.ends_with(".otf") || lower.ends_with(".ttc"))
