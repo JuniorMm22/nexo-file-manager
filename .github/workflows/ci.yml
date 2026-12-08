@@ -134,7 +134,7 @@ jobs:
           if (Test-Path $exe) { Write-Error "La desinstalación dejó archivos"; exit 1 }
           "Desinstalado correctamente"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nexo-windows-prueba
           path: |
