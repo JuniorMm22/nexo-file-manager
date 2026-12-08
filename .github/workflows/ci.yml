@@ -114,12 +114,35 @@ jobs:
           [Convert]::ToBase64String([IO.File]::ReadAllBytes("captura-windows.jpg"))
           "CAPTURA_FIN"
 
+      - name: Instalador .msi
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          wix build packaging\windows\nexo.wxs -arch x64 -d Version=$v -d Root=$PWD -o Nexo-prueba.msi
+
+      - name: Prueba del instalador (instalar, abrir y desinstalar)
+        shell: pwsh
+        run: |
+          $p = Start-Process msiexec -ArgumentList '/i', 'Nexo-prueba.msi', '/qn', '/l*v', 'instalacion.log' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content instalacion.log -Tail 40; Write-Error "Falló la instalación ($($p.ExitCode))"; exit 1 }
+          $exe = "$env:ProgramFiles\Nexo\nexo.exe"
+          if (-not (Test-Path $exe)) { Write-Error "No quedó instalado en $exe"; exit 1 }
+          $lnk = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Nexo.lnk"
+          if (-not (Test-Path $lnk)) { Write-Error "Falta el acceso directo del menú Inicio"; exit 1 }
+          "Instalado: $exe y $lnk"
+          $p = Start-Process msiexec -ArgumentList '/x', 'Nexo-prueba.msi', '/qn' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "Falló la desinstalación ($($p.ExitCode))"; exit 1 }
+          if (Test-Path $exe) { Write-Error "La desinstalación dejó archivos"; exit 1 }
+          "Desinstalado correctamente"
+
       - uses: actions/upload-artifact@v4
         with:
           name: nexo-windows-prueba
           path: |
             target/release/nexo.exe
             captura-windows.jpg
+            Nexo-prueba.msi
           retention-days: 7
 
   dependencias:

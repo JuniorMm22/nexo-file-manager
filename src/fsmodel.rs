@@ -209,20 +209,22 @@ pub fn split_name(name: &str, is_dir: bool) -> (String, String) {
 pub fn entry_from_path(path: &Path) -> Option<Entry> {
     let lmeta = std::fs::symlink_metadata(path).ok()?;
     let is_symlink = lmeta.file_type().is_symlink();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.to_string_lossy().to_string());
+    // Se mira el propio enlace: en Windows «Mis documentos» y similares son enlaces ocultos
+    let hidden = crate::sys::is_hidden(&name, &lmeta);
     let meta = if is_symlink {
         std::fs::metadata(path).unwrap_or(lmeta)
     } else {
         lmeta
     };
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| path.to_string_lossy().to_string());
     let is_dir = meta.is_dir();
     let (stem, ext) = split_name(&name, is_dir);
     let mode = crate::sys::mode(&meta, path);
     Some(Entry {
-        hidden: crate::sys::is_hidden(&name, &meta),
+        hidden,
         category: category_for(&ext, is_dir, mode),
         path: path.to_path_buf(),
         name,

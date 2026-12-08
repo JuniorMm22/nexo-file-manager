@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Instalador de Nexo para Windows (WiX Toolset 5).
+  Lo construye GitHub Actions:
+    wix build packaging\windows\nexo.wxs -arch x64 -d Version=1.1.0 -d Root=<repositorio> -o Nexo.msi
+  El UpgradeCode no se cambia nunca: así una versión nueva reemplaza a la anterior.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Nexo"
+           Manufacturer="JuniorMm22"
+           Version="$(var.Version)"
+           UpgradeCode="B2BACAB1-E00E-4977-AB80-BC0F68215DB4"
+           Language="3082"
+           Codepage="1252"
+           Scope="perMachine">
+
+    <SummaryInformation Description="Nexo — Explorador de archivos" Manufacturer="JuniorMm22" />
+
+    <!-- Instalar una versión nueva quita la anterior; no deja instalar una más vieja -->
+    <MajorUpgrade DowngradeErrorMessage="Ya está instalada una versión más nueva de Nexo." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Datos que se ven en Configuración → Aplicaciones -->
+    <Icon Id="NexoIcono" SourceFile="$(var.Root)\assets\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NexoIcono" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/JuniorMm22/nexo-file-manager" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/JuniorMm22/nexo-file-manager/issues" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Nexo" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="Archivos" Directory="INSTALLFOLDER">
+      <Component>
+        <File Id="NexoExe" Source="$(var.Root)\target\release\nexo.exe" KeyPath="yes">
+          <!-- Acceso directo en el menú Inicio -->
+          <Shortcut Id="AccesoMenuInicio"
+                    Directory="ProgramMenuFolder"
+                    Name="Nexo"
+                    Description="Explorador de archivos"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Advertise="no" />
+        </File>
+      </Component>
+      <Component>
+        <File Id="Licencia" Source="$(var.Root)\LICENSE" Name="LICENSE.txt" />
+      </Component>
+      <Component>
+        <File Id="Leeme" Source="$(var.Root)\README.md" Name="README.md" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Principal" Title="Nexo">
+      <ComponentGroupRef Id="Archivos" />
+    </Feature>
+  </Package>
+</Wix>

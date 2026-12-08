@@ -110,7 +110,12 @@ impl ExploraApp {
                     // Las cuentas que el sistema no puede abrir (p. ej. Google en GNOME 50) no se muestran
                     let accounts: Vec<Account> = self.accounts.iter().filter(|a| a.path.is_some() || a.uri.is_some()).cloned().collect();
                     if accounts.is_empty() {
-                        ui.label(RichText::new("Agrega Google o Microsoft en Configuración → Cuentas en línea.").small().color(self.pal.text_dim));
+                        let hint = if crate::sys::IS_WINDOWS {
+                            "Instala OneDrive, Google Drive para escritorio o Dropbox y aparecerán aquí."
+                        } else {
+                            "Agrega Google o Microsoft en Configuración → Cuentas en línea."
+                        };
+                        ui.label(RichText::new(hint).small().color(self.pal.text_dim));
                     }
                     for (k, acc) in accounts.iter().enumerate() {
                         let r = self.account_row(ui, acc, &current, k);
