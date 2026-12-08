@@ -81,9 +81,14 @@ jobs:
       - name: Prueba de arranque (abre Nexo y toma una captura)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath target\release\nexo.exe -ArgumentList "$env:USERPROFILE" -PassThru
+          $env:RUST_BACKTRACE = "1"
+          $p = Start-Process -FilePath target\release\nexo.exe -ArgumentList "$env:USERPROFILE" -PassThru `
+               -RedirectStandardError nexo-errores.txt -RedirectStandardOutput nexo-salida.txt
           Start-Sleep -Seconds 15
-          if ($p.HasExited) { Write-Error "Nexo se cerró al abrir (código $($p.ExitCode))"; exit 1 }
+          if ($p.HasExited) {
+            Get-Content nexo-errores.txt, nexo-salida.txt -ErrorAction SilentlyContinue
+            Write-Error "Nexo se cerró al abrir (código $($p.ExitCode))"; exit 1
+          }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
