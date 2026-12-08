@@ -40,10 +40,12 @@ pub fn window_icon(dark: bool) -> Option<egui::IconData> {
     })
 }
 
+#[cfg(unix)]
 fn in_flatpak() -> bool {
     std::path::Path::new("/.flatpak-info").exists()
 }
 
+#[cfg(unix)]
 fn user_icon_path() -> Option<PathBuf> {
     dirs::data_dir().map(|d| {
         d.join("icons/hicolor/scalable/apps")

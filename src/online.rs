@@ -167,6 +167,7 @@ fn parse_gvfs_dir(name: &str) -> (String, HashMap<String, String>) {
     (scheme.to_string(), kv)
 }
 
+#[cfg(unix)]
 fn goa_accounts() -> Vec<(Provider, String)> {
     let Some(cfg) = dirs::config_dir() else {
         return vec![];
@@ -211,6 +212,7 @@ fn goa_accounts() -> Vec<(Provider, String)> {
 }
 
 /// Lee `gio mount -li`: nombre del volumen -> URI para montarlo.
+#[cfg(unix)]
 fn gio_volumes() -> Vec<(String, String)> {
     let Ok(out) = gio().args(["mount", "-li"]).output() else {
         return vec![];
@@ -238,6 +240,7 @@ fn gio_volumes() -> Vec<(String, String)> {
     v
 }
 
+#[cfg(unix)]
 fn guess_uri(p: Provider, identity: &str) -> Option<String> {
     match p {
         Provider::Google => Some(format!("google-drive://{identity}/")),
