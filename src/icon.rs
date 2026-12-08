@@ -2,6 +2,7 @@
 //! El icono de la ventana y el del menú de aplicaciones cambian solos con el tema del sistema.
 
 use eframe::egui;
+#[cfg(unix)]
 use std::path::PathBuf;
 
 pub const SVG_LIGHT: &str = include_str!("../assets/icon-light.svg");
