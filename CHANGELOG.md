@@ -3,6 +3,23 @@
 Todos los cambios importantes de Nexo se anotan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.1.0] - 2026-12-07
+
+### Añadido
+- **Versión para Windows 10 y 11 (64 bits)** con instalador `.msi`. En Windows se llama «Nexo»:
+  - unidades (C:, D:, USB, red) con su nombre y espacio libre, y expulsar USB;
+  - modo claro/oscuro y color de énfasis de Windows, y la fuente Segoe UI;
+  - copiar y pegar compatible con el Explorador de Windows;
+  - «Abrir con» de Windows, abrir como administrador con el aviso de Windows (UAC);
+  - terminal integrada con PowerShell y F4 abre la Terminal de Windows;
+  - carpetas de OneDrive, Google Drive para escritorio, Dropbox e iCloud;
+  - carpetas compartidas de red (`smb://` o `\\servidor\carpeta`) y papelera de reciclaje;
+  - la ventana se dibuja con DirectX y, si el equipo no puede, con OpenGL.
+- Pruebas automáticas en Windows: compilar, abrir Nexo, instalar y desinstalar el `.msi`.
+
+### Cambiado
+- Lo que es distinto entre Linux y Windows quedó reunido en un solo módulo (`src/sys.rs`).
+
 ## [1.0.0] - 2026-12-07
 
 Primera versión pública.
@@ -26,4 +43,5 @@ Primera versión pública.
 - Los nombres de archivo que empiezan con «-» ya no se pueden interpretar como opciones de `tar`, `7z` o `unrar`.
 - Al extraer con `tar` no se conservan los dueños originales de los archivos.
 
+[1.1.0]: https://github.com/JuniorMm22/nexo-file-manager/releases/tag/v1.1.0
 [1.0.0]: https://github.com/JuniorMm22/nexo-file-manager/releases/tag/v1.0.0

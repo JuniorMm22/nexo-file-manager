@@ -110,9 +110,7 @@ jobs:
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("captura-windows.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
           Stop-Process -Id $p.Id
-          "CAPTURA_INICIO"
-          [Convert]::ToBase64String([IO.File]::ReadAllBytes("captura-windows.jpg"))
-          "CAPTURA_FIN"
+          "Nexo abrió correctamente en Windows"
 
       - name: Instalador .msi
         shell: pwsh

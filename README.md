@@ -5,7 +5,7 @@
 <h1 align="center">Nexo — Explorador de archivos</h1>
 
 <p align="center">
-  Gestor de archivos para Linux al estilo del Explorador de Windows 11, hecho en Rust.<br>
+  Gestor de archivos para Linux y Windows al estilo del Explorador de Windows 11, hecho en Rust.<br>
   Sigue solo el tema claro/oscuro y el color de acento de tu escritorio.
 </p>
 
@@ -63,6 +63,19 @@
 Nexo **no recopila, no envía y no guarda en internet ningún dato**. No tiene telemetría, estadísticas ni actualizaciones automáticas, y no se conecta a nada por su cuenta: las cuentas en línea las maneja tu sistema (gvfs) o rclone. Tu configuración (favoritos, pestañas, vistas y etiquetas) se queda en tu equipo, en `~/.config/nexo/`.
 
 ## Instalar
+
+### Windows 10 y 11
+
+Descarga **`Nexo-1.1.0-x64.msi`** desde **[Releases](https://github.com/JuniorMm22/nexo-file-manager/releases/latest)** y ábrelo. Queda en el menú Inicio como **Nexo** y se desinstala desde Configuración → Aplicaciones, como cualquier programa.
+
+> El instalador todavía no tiene firma digital, así que Windows puede mostrar **«Windows protegió tu PC»**. Haz clic en **Más información → Ejecutar de todas formas**. Si quieres comprobar que el archivo es el original, compara su suma con `SHA256SUMS`:
+> ```powershell
+> Get-FileHash .\Nexo-1.1.0-x64.msi -Algorithm SHA256
+> ```
+
+En Windows, Nexo usa lo de Windows: sus unidades (C:, D:, USB), su modo oscuro y color de énfasis, el portapapeles del Explorador (puedes copiar en uno y pegar en el otro), su diálogo «Abrir con», el aviso de administrador (UAC), PowerShell en la terminal integrada y las carpetas de OneDrive, Google Drive para escritorio, Dropbox e iCloud. Las particiones de Linux sin montar y las cuentas en línea de GNOME son solo de la versión de Linux.
+
+### Linux
 
 Descarga el archivo para tu sistema desde **[Releases](https://github.com/JuniorMm22/nexo-file-manager/releases/latest)**. Hay versiones para **x86_64** (la mayoría de PC) y **aarch64** (ARM). Funciona en cualquier distribución con glibc 2.31 o más nueva (Ubuntu 20.04+, Debian 11+, Fedora 32+, openSUSE Leap 15.3+, Arch, Gentoo…).
 
@@ -167,6 +180,8 @@ cargo build --release --locked
 
 Pruebas: `cargo test`. Para desinstalar lo instalado con `instalar.sh`: `./desinstalar.sh` (agrega `--todo` para borrar también la configuración).
 
+En **Windows** necesitas Rust y las [herramientas de compilación de Visual Studio](https://visualstudio.microsoft.com/es/visual-cpp-build-tools/) (carga de trabajo «Desarrollo para el escritorio con C++»); luego `cargo build --release --locked`. El instalador se arma con [WiX 5](https://wixtoolset.org/): `wix build packaging\windows\nexo.wxs -arch x64 -d Version=1.1.0 -d Root=%CD% -o Nexo.msi`.
+
 ### Estructura del código
 
 ```
@@ -189,11 +204,12 @@ src/
   disks.rs       particiones sin montar (lsblk + udisksctl)
   term.rs        terminal integrada (pseudoterminal + emulador vt100)
   theme.rs       tema y color de acento del escritorio
+  sys.rs         lo que cambia entre Linux y Windows (unidades, portapapeles, administrador…)
   apps.rs        «Abrir con…»
   tools.rs       análisis de espacio y duplicados
   thumbs.rs      miniaturas en segundo plano
   tags.rs, views.rs, config.rs, icon.rs
-packaging/       lanzador, ficha AppStream, AppImage, AUR y Gentoo
+packaging/       lanzador, ficha AppStream, AppImage, AUR, Gentoo e instalador de Windows (.msi)
 ```
 
 ## Limitaciones conocidas
@@ -217,7 +233,7 @@ Nexo es software libre bajo la [GNU General Public License v3.0 o posterior](LIC
 
 ## English
 
-**Nexo** is a file manager for Linux inspired by the Windows 11 File Explorer, written in Rust with egui. The interface is in Spanish.
+**Nexo** is a file manager for Linux and Windows inspired by the Windows 11 File Explorer, written in Rust with egui. The interface is in Spanish.
 
 - Details and icon views, natural sorting, grouping (type, extension, date, size, letter), filters and per-folder view memory
 - Checkboxes, tabs, dual pane, background copy/move with conflict handling, undo, inline and bulk rename
@@ -225,7 +241,7 @@ Nexo es software libre bajo la [GNU General Public License v3.0 o posterior](LIC
 - Follows light/dark mode and accent color on GNOME, KDE Plasma, Cinnamon, XFCE and others; mounts unmounted partitions; GNOME online accounts, Google Drive via rclone, network locations
 - **No telemetry and no network access of its own.** Settings stay in `~/.config/nexo/`
 
-**Install:** download the `.deb`, `.rpm`, AppImage or `.tar.gz` for x86_64 or aarch64 from [Releases](https://github.com/JuniorMm22/nexo-file-manager/releases/latest) (glibc 2.31+). Arch users can use the AUR packages `nexo-file-manager-bin` or `nexo-file-manager`; a Gentoo ebuild is in `packaging/gentoo`. Every release is built by GitHub Actions and ships `SHA256SUMS` plus build provenance attestations (`gh attestation verify <file> --repo JuniorMm22/nexo-file-manager`).
+**Windows 10/11:** download `Nexo-<version>-x64.msi` from Releases (it is not code-signed yet, so SmartScreen may ask you to confirm). **Linux:** download the `.deb`, `.rpm`, AppImage or `.tar.gz` for x86_64 or aarch64 from [Releases](https://github.com/JuniorMm22/nexo-file-manager/releases/latest) (glibc 2.31+). Arch users can use the AUR packages `nexo-file-manager-bin` or `nexo-file-manager`; a Gentoo ebuild is in `packaging/gentoo`. Every release is built by GitHub Actions and ships `SHA256SUMS` plus build provenance attestations (`gh attestation verify <file> --repo JuniorMm22/nexo-file-manager`).
 
 **Build:** Rust 1.89+, then `cargo build --release --locked`.
 

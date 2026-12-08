@@ -86,9 +86,50 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  compilar-windows:
+    name: Compilar Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Comprobar que la etiqueta coincide con Cargo.toml
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { Write-Error "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $v"; exit 1 }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Rust estable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Compilar
+        shell: pwsh
+        run: |
+          # Las rutas de la máquina de compilación se reemplazan para que no queden en el .exe
+          $env:RUSTFLAGS = "--remap-path-prefix=$env:GITHUB_WORKSPACE=C:\build\nexo --remap-path-prefix=$env:USERPROFILE\.cargo=C:\cargo --remap-path-prefix=$env:USERPROFILE\.rustup=C:\rustup"
+          cargo build --release --locked
+          cargo test --release --locked
+
+      - name: Instalador .msi
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          New-Item -ItemType Directory dist | Out-Null
+          wix build packaging\windows\nexo.wxs -arch x64 -d Version=$env:VERSION -d Root=$PWD -o "dist\Nexo-$env:VERSION-x64.msi"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquetes-windows
+          path: dist/*.msi
+          if-no-files-found: error
+
   publicar:
     name: Publicar en GitHub Releases
-    needs: compilar
+    needs: [compilar, compilar-windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write      # crear la versión
