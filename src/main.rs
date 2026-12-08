@@ -68,11 +68,7 @@ fn main() -> eframe::Result<()> {
     }
     let options = eframe::NativeOptions {
         viewport,
-        // DirectX en Windows; OpenGL en Linux
-        #[cfg(windows)]
-        renderer: eframe::Renderer::Wgpu,
-        #[cfg(not(windows))]
-        renderer: eframe::Renderer::Glow,
+        renderer: renderer(),
         ..Default::default()
     };
     eframe::run_native(
@@ -80,4 +76,30 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| Ok(Box::new(app::ExploraApp::new(cc, start)))),
     )
+}
+
+/// Cómo se dibuja la ventana: OpenGL en Linux. En Windows, DirectX si el equipo puede usarlo
+/// y si no (equipos sin tarjeta gráfica, algunos escritorios remotos), OpenGL.
+/// Con la variable NEXO_RENDERER=gl se puede forzar OpenGL.
+fn renderer() -> eframe::Renderer {
+    #[cfg(windows)]
+    {
+        let forced_gl = std::env::var("NEXO_RENDERER")
+            .map(|v| v.eq_ignore_ascii_case("gl"))
+            .unwrap_or(false);
+        if !forced_gl && directx_available() {
+            return eframe::Renderer::Wgpu;
+        }
+    }
+    eframe::Renderer::Glow
+}
+
+#[cfg(windows)]
+fn directx_available() -> bool {
+    use eframe::wgpu;
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::PRIMARY,
+        ..Default::default()
+    });
+    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).is_some()
 }

@@ -78,11 +78,25 @@ jobs:
       - name: Compilar
         run: cargo build --release --locked
 
+      # La máquina de pruebas no tiene tarjeta gráfica: se le pone un OpenGL por software (Mesa)
+      # solo para esta prueba. No se incluye en Nexo.
+      - name: OpenGL por software para la prueba
+        shell: pwsh
+        run: |
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/26.2.4/mesa3d-26.2.4-release-msvc.7z"
+          Invoke-WebRequest $url -OutFile mesa.7z
+          $hash = (Get-FileHash mesa.7z -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "351fc8c8b695878ffb3eaa044b3ead08672a48b1a045e3c3e3975811df0f6695") { Write-Error "Mesa no coincide con su suma"; exit 1 }
+          7z x mesa.7z -omesa x64 -r -y | Out-Null
+          New-Item -ItemType Directory prueba | Out-Null
+          Copy-Item target\release\nexo.exe prueba\
+          Copy-Item mesa\x64\*.dll prueba\
+
       - name: Prueba de arranque (abre Nexo y toma una captura)
         shell: pwsh
         run: |
           $env:RUST_BACKTRACE = "1"
-          $p = Start-Process -FilePath target\release\nexo.exe -ArgumentList "$env:USERPROFILE" -PassThru `
+          $p = Start-Process -FilePath prueba\nexo.exe -ArgumentList "$env:USERPROFILE" -PassThru `
                -RedirectStandardError nexo-errores.txt -RedirectStandardOutput nexo-salida.txt
           Start-Sleep -Seconds 15
           if ($p.HasExited) {

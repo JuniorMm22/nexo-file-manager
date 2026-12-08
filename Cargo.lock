@@ -1709,6 +1709,7 @@ dependencies = [
  "libc",
  "md5",
  "open",
+ "pollster",
  "portable-pty",
  "regex",
  "resvg",
