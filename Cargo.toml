@@ -39,6 +39,9 @@ libc = "0.2.191"
 
 # Funciones de Windows: unidades, registro (tema), portapapeles del Explorador, «Abrir con»…
 [target.'cfg(windows)'.dependencies]
+# La ventana se dibuja con DirectX (wgpu): funciona también por Escritorio remoto
+# y en equipos sin buenos controladores de OpenGL
+eframe = { version = "0.29", default-features = false, features = ["wgpu"] }
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_NetworkManagement_WNet",

@@ -68,6 +68,11 @@ fn main() -> eframe::Result<()> {
     }
     let options = eframe::NativeOptions {
         viewport,
+        // DirectX en Windows; OpenGL en Linux
+        #[cfg(windows)]
+        renderer: eframe::Renderer::Wgpu,
+        #[cfg(not(windows))]
+        renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
     eframe::run_native(
