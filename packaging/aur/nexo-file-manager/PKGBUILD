@@ -1,7 +1,7 @@
 # Maintainer: JuniorMm22 <JuniorMm22@users.noreply.github.com>
 # Paquete desde el código fuente: se compila en tu equipo.
 pkgname=nexo-file-manager
-pkgver=1.1.0
+pkgver=1.1.1
 pkgrel=1
 pkgdesc="Explorador de archivos al estilo de Windows 11, hecho en Rust"
 arch=('x86_64' 'aarch64')

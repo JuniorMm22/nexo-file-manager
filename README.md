@@ -110,7 +110,7 @@ gh attestation verify nexo-file-manager_1.0.0-1_amd64.deb --repo JuniorMm22/nexo
 ```bash
 sudo mkdir -p /var/db/repos/local/x11-misc
 sudo cp -r packaging/gentoo/x11-misc/nexo-file-manager-bin /var/db/repos/local/x11-misc/
-cd /var/db/repos/local/x11-misc/nexo-file-manager-bin && sudo ebuild nexo-file-manager-bin-1.1.0.ebuild manifest
+cd /var/db/repos/local/x11-misc/nexo-file-manager-bin && sudo ebuild nexo-file-manager-bin-1.1.1.ebuild manifest
 sudo emerge --ask x11-misc/nexo-file-manager-bin
 ```
 (Si no tienes un repositorio local, mira la [guía de Gentoo para crear uno](https://wiki.gentoo.org/wiki/Creating_an_ebuild_repository).)
