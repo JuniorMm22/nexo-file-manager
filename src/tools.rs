@@ -141,26 +141,25 @@ impl Node {
 
     /// Quita un hijo (por ejemplo, tras enviarlo a la papelera) y descuenta su tamaño en el camino.
     pub fn remove(&mut self, trail: &[usize], idx: usize) {
-        let mut n = self;
-        let mut chain: Vec<*mut Node> = vec![n as *mut Node];
-        for &i in trail {
-            if i >= n.children.len() {
-                return;
+        self.remove_rec(trail, idx);
+    }
+
+    /// Baja por la ruta, quita el hijo y, al volver, descuenta su tamaño en cada carpeta
+    /// del camino. Devuelve (tamaño, archivos) de lo quitado.
+    fn remove_rec(&mut self, trail: &[usize], idx: usize) -> Option<(u64, u64)> {
+        let removed = match trail.split_first() {
+            Some((&i, rest)) => self.children.get_mut(i)?.remove_rec(rest, idx)?,
+            None => {
+                if idx >= self.children.len() {
+                    return None;
+                }
+                let r = self.children.remove(idx);
+                (r.size, r.files)
             }
-            n = &mut n.children[i];
-            chain.push(n as *mut Node);
-        }
-        if idx >= n.children.len() {
-            return;
-        }
-        let removed = n.children.remove(idx);
-        for p in chain {
-            // SAFETY: los punteros apuntan a nodos vivos del mismo árbol; no hay otras referencias.
-            unsafe {
-                (*p).size = (*p).size.saturating_sub(removed.size);
-                (*p).files = (*p).files.saturating_sub(removed.files);
-            }
-        }
+        };
+        self.size = self.size.saturating_sub(removed.0);
+        self.files = self.files.saturating_sub(removed.1);
+        Some(removed)
     }
 }
 
@@ -375,5 +374,50 @@ mod tests {
         let g = st.groups.lock().unwrap().clone().unwrap();
         assert_eq!(g.len(), 1);
         assert_eq!(g[0].len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod pruebas_arbol {
+    use super::*;
+
+    fn hoja(nombre: &str, size: u64) -> Node {
+        Node {
+            name: nombre.into(),
+            path: nombre.into(),
+            size,
+            is_dir: false,
+            files: 1,
+            children: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn quitar_descuenta_en_todo_el_camino() {
+        let sub = Node {
+            name: "sub".into(),
+            path: "sub".into(),
+            size: 30,
+            is_dir: true,
+            files: 2,
+            children: vec![hoja("a", 10), hoja("b", 20)],
+        };
+        let mut raiz = Node {
+            name: "raiz".into(),
+            path: "raiz".into(),
+            size: 35,
+            is_dir: true,
+            files: 3,
+            children: vec![sub, hoja("c", 5)],
+        };
+        raiz.remove(&[0], 1);
+        assert_eq!(raiz.size, 15);
+        assert_eq!(raiz.files, 2);
+        assert_eq!(raiz.children[0].size, 10);
+        assert_eq!(raiz.children[0].children.len(), 1);
+        // Rutas que no existen no cambian nada
+        raiz.remove(&[7], 0);
+        raiz.remove(&[0], 9);
+        assert_eq!(raiz.size, 15);
     }
 }

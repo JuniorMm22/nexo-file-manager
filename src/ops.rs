@@ -1281,6 +1281,18 @@ mod pruebas_seguridad {
         assert!(String::from_utf8_lossy(&lista.stdout).contains("--checkpoint=1"));
         let _ = fs::remove_dir_all(d);
     }
+}
+
+#[cfg(test)]
+mod pruebas_seguridad_todos {
+    use super::*;
+
+    fn carpeta(nombre: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("nexo-seg2-{nombre}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
 
     #[test]
     fn zip_con_rutas_peligrosas_no_sale_de_la_carpeta() {
@@ -1303,5 +1315,14 @@ mod pruebas_seguridad {
         assert!(!d.parent().unwrap().join("fuera.txt").exists());
         assert!(!Path::new("/tmp/absoluto-nexo.txt").exists());
         let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn smb_se_convierte_en_ruta_de_red() {
+        let (share, full) = smb_to_unc("smb://pc/compartida/fotos/2026").unwrap();
+        assert_eq!(share, PathBuf::from(r"\\pc\compartida"));
+        assert_eq!(full, PathBuf::from(r"\\pc\compartida\fotos\2026"));
+        assert!(smb_to_unc("smb://solo-servidor").is_none());
+        assert!(smb_to_unc("sftp://pc/x").is_none());
     }
 }

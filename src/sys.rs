@@ -291,7 +291,7 @@ mod windows {
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::fs::MetadataExt;
     use std::os::windows::process::CommandExt;
-    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Foundation::{GlobalFree, POINT};
     use windows_sys::Win32::Storage::FileSystem::{
         GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
     };
@@ -546,6 +546,17 @@ mod windows {
             .map(|v| (v as u8, (v >> 8) as u8, (v >> 16) as u8))
     }
 
+    /// Pone una ruta entre comillas para pasarla a otro programa. Una barra al final
+    /// (como en «C:\\») se duplica: si no, Windows leería la comilla final como texto.
+    pub(super) fn quote_arg(p: &Path) -> String {
+        let s = p.to_string_lossy();
+        if s.ends_with('\\') {
+            format!("\"{s}\\\"")
+        } else {
+            format!("\"{s}\"")
+        }
+    }
+
     fn shell_execute(
         verb: &str,
         file: &Path,
@@ -580,17 +591,12 @@ mod windows {
 
     /// Abre otra ventana de Nexo como administrador (pide permiso con el aviso de Windows)
     pub fn run_as_admin(exe: &Path, arg: &Path) -> Result<(), String> {
-        shell_execute("runas", exe, &format!("\"{}\"", arg.display()), None)
+        shell_execute("runas", exe, &quote_arg(arg), None)
     }
 
     /// Edita un archivo como administrador con el Bloc de notas
     pub fn edit_as_admin(file: &Path) -> Result<(), String> {
-        shell_execute(
-            "runas",
-            Path::new("notepad.exe"),
-            &format!("\"{}\"", file.display()),
-            None,
-        )
+        shell_execute("runas", Path::new("notepad.exe"), &quote_arg(file), None)
     }
 
     /// El diálogo «Abrir con» de Windows (también permite elegir la app predeterminada)
@@ -620,7 +626,9 @@ mod windows {
     /// Expulsa una unidad USB con la misma orden que usa el Explorador
     pub fn eject(path: &Path) -> Result<(), String> {
         let drive = drive_prefix(path);
-        if drive.is_empty() {
+        // Solo «letra:»: así nada más que una letra de unidad llega al comando de PowerShell
+        let b = drive.as_bytes();
+        if !(b.len() == 2 && b[0].is_ascii_uppercase() && b[1] == b':') {
             return Err("No es una unidad que se pueda expulsar".into());
         }
         let script = format!(
@@ -709,6 +717,11 @@ mod windows {
                 return false;
             }
             let ptr = GlobalLock(h) as *mut u8;
+            if ptr.is_null() {
+                GlobalFree(h);
+                CloseClipboard();
+                return false;
+            }
             let df = DROPFILES {
                 pFiles: header as u32,
                 pt: POINT { x: 0, y: 0 },
@@ -722,15 +735,26 @@ mod windows {
                 list.len() * 2,
             );
             GlobalUnlock(h);
-            SetClipboardData(CF_HDROP, h);
+            // Si Windows acepta los datos, pasan a ser suyos; si no, hay que liberarlos
+            if SetClipboardData(CF_HDROP, h).is_null() {
+                GlobalFree(h);
+                CloseClipboard();
+                return false;
+            }
             // «Preferred DropEffect»: 2 = mover (cortar), 5 = copiar
             let fmt = RegisterClipboardFormatW(wide("Preferred DropEffect").as_ptr());
             let he = GlobalAlloc(GMEM_MOVEABLE, 4);
             if !he.is_null() {
                 let pe = GlobalLock(he) as *mut u32;
-                *pe = if cut { 2 } else { 5 };
-                GlobalUnlock(he);
-                SetClipboardData(fmt, he);
+                if pe.is_null() {
+                    GlobalFree(he);
+                } else {
+                    *pe = if cut { 2 } else { 5 };
+                    GlobalUnlock(he);
+                    if SetClipboardData(fmt, he).is_null() {
+                        GlobalFree(he);
+                    }
+                }
             }
             CloseClipboard();
         }
@@ -804,5 +828,22 @@ mod windows {
             }
         }
         v
+    }
+}
+
+#[cfg(all(test, windows))]
+mod pruebas_windows {
+    use super::windows::*;
+    use std::path::Path;
+
+    #[test]
+    fn rutas_entre_comillas_para_otro_programa() {
+        assert_eq!(quote_arg(Path::new(r"C:\")), r#""C:\\""#);
+        assert_eq!(quote_arg(Path::new(r"C:\Mis cosas")), r#""C:\Mis cosas""#);
+    }
+
+    #[test]
+    fn expulsar_solo_acepta_letras_de_unidad() {
+        assert!(eject(Path::new(r"\\servidor\it's")).is_err());
     }
 }
