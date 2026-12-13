@@ -1,7 +1,7 @@
 # Maintainer: JuniorMm22 <JuniorMm22@users.noreply.github.com>
 # Paquete precompilado: usa los binarios que GitHub Actions publica en cada versión.
 pkgname=nexo-file-manager-bin
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Explorador de archivos al estilo de Windows 11, hecho en Rust"
 arch=('x86_64' 'aarch64')
@@ -21,8 +21,8 @@ conflicts=('nexo-file-manager')
 source_x86_64=("$url/releases/download/v$pkgver/nexo-$pkgver-linux-x86_64.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/nexo-$pkgver-linux-aarch64.tar.gz")
 # Coinciden con SHA256SUMS de la versión publicada
-sha256sums_x86_64=('e49f3cf9ef2f4b4576ef5c0bc70bc9893fc672dd18d9a213ce1adeb6790e4811')
-sha256sums_aarch64=('47f6253db7eac48635348da7c37dbb74d6d436a4e771556b40d7b1b0f2bce966')
+sha256sums_x86_64=('c8d0d046189cff796afa2eef5c5dc69d87862b55bc9d2925839a163234d810bc')
+sha256sums_aarch64=('ce5c16daade63f6b65e7c390afa5fb77e4d0b9704c69483b091d3225e8ae0028')
 
 package() {
     cd "nexo-$pkgver-linux-$CARCH"
