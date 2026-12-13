@@ -3,6 +3,17 @@
 Todos los cambios importantes de Nexo se anotan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.1.1] - 2026-12-13
+
+### Seguridad
+- El análisis de espacio ya no usa código `unsafe` al quitar un elemento (había un posible comportamiento indefinido).
+- Windows: el portapapeles comprueba que Windows reservó la memoria y la libera si no acepta los datos.
+- Windows: «Expulsar» solo acepta una letra de unidad antes de llamar a PowerShell.
+
+### Corregido
+- Windows: «Abrir como administrador» en la raíz de una unidad (por ejemplo `C:\`) abría la carpeta equivocada.
+- Dependencias: `ab_glyph`, `owned_ttf_parser` y `serde` actualizadas (sus versiones anteriores fueron retiradas por sus autores).
+
 ## [1.1.0] - 2026-12-07
 
 ### Añadido
@@ -43,5 +54,6 @@ Primera versión pública.
 - Los nombres de archivo que empiezan con «-» ya no se pueden interpretar como opciones de `tar`, `7z` o `unrar`.
 - Al extraer con `tar` no se conservan los dueños originales de los archivos.
 
+[1.1.1]: https://github.com/JuniorMm22/nexo-file-manager/releases/tag/v1.1.1
 [1.1.0]: https://github.com/JuniorMm22/nexo-file-manager/releases/tag/v1.1.0
 [1.0.0]: https://github.com/JuniorMm22/nexo-file-manager/releases/tag/v1.0.0
